@@ -66,6 +66,8 @@ Base URL: `/api/v1`. Kirim header `Authorization: Bearer <token>` untuk endpoint
 | Lampiran | `POST /vehicles/{id}/attachments`, `POST /crews/{id}/attachments` |
 | Crew | `GET/POST /crews`, `GET/PUT/DELETE /crews/{id}` |
 | Jadwal | `GET /schedules`, `GET /schedules/daily?date=YYYY-MM-DD`, `POST /schedules`, `GET/PUT/DELETE /schedules/{id}` |
+| Jadwal publik | `GET /public/schedules` (publik, throttle 60/menit) |
+| Pengaturan | `GET/PUT /settings/public-schedule` (tampilkan/sembunyikan crew di jadwal publik) |
 | User | `GET/POST /users`, `GET/PUT/DELETE /users/{id}` |
 | Role | `GET/POST /roles`, `GET/PUT/DELETE /roles/{id}`, `GET /permissions` |
 | Media | `GET /media`, `PUT /media/{id}`, `POST /media/{id}/replace`, `DELETE /media/{id}` |
@@ -111,6 +113,7 @@ Hanya superadmin yang bisa memberi role `superadmin` atau mengubah/menghapus aku
 - Driver wajib punya SIM; kondektur tidak.
 - Status jadwal: `ready`, `in_use`, `maintenance`, `off`.
 - `GET /schedules/daily` mengembalikan semua kendaraan; yang belum punya record berstatus `ready` dengan `is_recorded=false`.
+- `GET /public/schedules` hanya menampilkan record jadwal yang sudah ada (tanpa kendaraan kosong), default hari ini (Asia/Jakarta), filter `date` atau `from`+`to`. Driver/kondektur hanya dikirim jika toggle `show_crew` aktif; data sensitif crew (NIK, SIM, telepon, alamat, catatan) tidak pernah diekspos.
 
 ## Media
 

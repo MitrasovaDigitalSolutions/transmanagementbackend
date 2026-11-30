@@ -338,6 +338,33 @@ Aturan:
 - Update satu record: `PUT /schedules/{id}` (partial fields, tapi method PUT).
 - Delete: `DELETE /schedules/{id}`.
 
+#### C. Jadwal publik (tanpa login)
+
+- `GET /public/schedules?date=YYYY-MM-DD` atau `?from=YYYY-MM-DD&to=YYYY-MM-DD&per_page=`. Tanpa filter = hari ini (Asia/Jakarta); `date` tidak boleh digabung dengan `from`/`to`. Rate limit 60/menit.
+- Hanya berisi record jadwal yang sudah diinput; kendaraan tanpa record **tidak muncul** (berbeda dengan daily admin).
+- Response item:
+  ```ts
+  {
+    id: number;
+    schedule_date: string;           // "2026-12-01"
+    departure_time: string | null;   // "08:00"
+    destination: string | null;
+    status: ScheduleStatus;
+    vehicle: {
+      id: number; code: string; name: string; plate_number: string;
+      seat_capacity: number;
+      vehicle_type: { id: number; name: string };
+      thumbnail_url: string | null;
+    };
+    driver?: { id: number; name: string } | null;    // hanya jika show_crew=true
+    kondektur?: { id: number; name: string } | null; // hanya jika show_crew=true
+  }
+  ```
+- `meta` memuat pagination + `show_crew`, `date`, `from`, `to`.
+- Toggle admin: `GET/PUT /settings/public-schedule`, body `{ "show_crew": true }`. Saat `false` (default) key `driver`/`kondektur` dihilangkan — jangan render nama crew.
+- Data sensitif crew (NIK, telepon, SIM, alamat) dan `notes` tidak pernah dikirim.
+- Tangani 429 (throttle) dengan pesan "Coba lagi sebentar".
+
 ### 8.9 Gallery Media
 
 - `GET /media?q=&category=&attachable_type=&per_page=`.
@@ -542,6 +569,9 @@ Catatan: `path` internal attachment tidak perlu dipakai di UI; gunakan `url`.
 | GET | `/schedules/{id}` | `schedules.view` | Detail |
 | PUT | `/schedules/{id}` | `schedules.update` | Update parsial |
 | DELETE | `/schedules/{id}` | `schedules.delete` | Hapus |
+| GET | `/public/schedules` | publik | Jadwal publik; filter `date` atau `from`+`to`, `per_page` |
+| GET | `/settings/public-schedule` | `schedules.update` | Toggle `show_crew` |
+| PUT | `/settings/public-schedule` | `schedules.update` | Set `show_crew` (boolean) |
 | GET | `/media` | `media.view` | Filter `q,category,attachable_type,per_page` |
 | PUT | `/media/{id}` | `media.update` | Edit label/expires_at |
 | POST | `/media/{id}/replace` | `media.update` | Ganti file |

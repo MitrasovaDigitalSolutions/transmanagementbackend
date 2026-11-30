@@ -144,6 +144,15 @@ Constraint & index:
 - Crew hanya punya `document` (foto SIM), tanpa thumbnail profil.
 - `thumbnail` disimpan di disk `public`; `document` di disk `private` dan diakses lewat signed URL (30 menit).
 
+### public_schedule_settings
+| Kolom | Tipe | Aturan |
+| :--- | :--- | :--- |
+| id | bigint | PK |
+| show_crew | boolean | default `false` — tampilkan nama driver/kondektur di jadwal publik |
+| timestamps | | |
+
+Satu baris global (`PublicScheduleSetting::current()`), dibuat otomatis saat pertama diakses.
+
 ## 5. API Endpoints
 
 ### Auth
@@ -272,6 +281,19 @@ Perilaku:
 
 Kendaraan tanpa record dianggap `ready` tapi `is_recorded=false`, supaya frontend bisa membedakan "sudah dicek ready" vs "belum diisi".
 
+### Jadwal Publik & Pengaturan
+| Method | Path | Permission | Fungsi |
+| :--- | :--- | :--- | :--- |
+| GET | `/public/schedules?date=&from=&to=&per_page=` | publik (throttle 60/menit) | Jadwal untuk landing page |
+| GET | `/settings/public-schedule` | `schedules.update` | Baca toggle `show_crew` |
+| PUT | `/settings/public-schedule` | `schedules.update` | Ubah toggle `show_crew` |
+
+- Filter: `date` (tanggal tunggal) **atau** `from` + `to` (inklusif); tanpa filter = hari ini (Asia/Jakarta). `date` dan rentang tidak boleh digabung.
+- Hanya membaca record `schedules` (tidak membuat kendaraan kosong), eager load `vehicle.vehicleType`, `vehicle.thumbnail`, `driver`, `kondektur`.
+- Urut `schedule_date`, `departure_time`, `id`; pagination default 50 (maks. 100).
+- `show_crew=false` (default): key `driver`/`kondektur` dihilangkan. `true`: hanya `{ id, name }` (null jika kosong). Field sensitif crew & `notes` tidak pernah dikirim.
+- Response memuat `meta.show_crew` + echo filter `date`/`from`/`to`.
+
 ### User & Role
 | Method | Path | Permission |
 | :--- | :--- | :--- |
@@ -313,15 +335,15 @@ Kendaraan tanpa record dianggap `ready` tapi `is_recorded=false`, supaya fronten
 ## 7. Struktur Folder
 
 ```
-app/Models/               User, VehicleType, Vehicle, Crew, Schedule, Attachment
+app/Models/               User, VehicleType, Vehicle, Crew, Schedule, Attachment, PublicScheduleSetting
 app/Http/Controllers/Api/V1/
                           AuthController, VehicleTypeController, VehicleController,
-                          CrewController, ScheduleController, UserController, RoleController,
+                          CrewController, ScheduleController, PublicScheduleController, UserController, RoleController,
                           AttachmentController, MediaController
-database/migrations/      vehicle_types, vehicles, crews, schedules, attachments, permission tables
+database/migrations/      vehicle_types, vehicles, crews, schedules, attachments, public_schedule_settings, permission tables
 database/seeders/         RolePermissionSeeder, SuperadminSeeder
 routes/api.php
-tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, Attachment, Media, UserRole
+tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSchedule, Attachment, Media, UserRole
 ```
 
 ## 8. Rencana Test
@@ -369,8 +391,9 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, Attachment
 - Master tipe kendaraan, CRUD kendaraan, crew: selesai.
 - Jadwal single/range, daily view, aturan konflik & rollback: selesai.
 - Lampiran (thumbnail kendaraan, dokumen STNK/KIR, SIM crew) + gallery media: selesai.
+- Jadwal publik (`GET /public/schedules`) + toggle `show_crew` (`GET/PUT /settings/public-schedule`): selesai.
 - Seeder role + superadmin (password production wajib diisi): selesai.
-- Test: `php artisan test` → 54 passed.
+- Test: `php artisan test` → 64 passed.
 - Deviasi/penyesuaian saat implementasi:
   - Admin diberi `roles.view` agar bisa memilih role saat membuat user; CRUD role tetap hanya superadmin.
   - Hanya superadmin yang boleh memberi role `superadmin` atau mengubah/menghapus akun superadmin.
