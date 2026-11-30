@@ -365,6 +365,28 @@ Aturan:
 - Data sensitif crew (NIK, telepon, SIM, alamat) dan `notes` tidak pernah dikirim.
 - Tangani 429 (throttle) dengan pesan "Coba lagi sebentar".
 
+#### D. Kendaraan publik (tanpa login)
+
+- `GET /public/vehicles`, rate limit 60/menit. Hanya kendaraan `active`, urut `code`, tanpa pagination.
+- Response:
+  ```ts
+  {
+    success: true;
+    data: Array<{
+      id: number;
+      code: string;
+      name: string;
+      plate_number: string;
+      seat_capacity: number;
+      year: number | null;
+      vehicle_type: { id: number; name: string };
+      thumbnail_url: string | null;
+    }>;
+    meta: { total: number };
+  }
+  ```
+- `notes`, status internal, dan lampiran tidak pernah dikirim. Tangani 429 seperti endpoint publik lain.
+
 ### 8.9 Gallery Media
 
 - `GET /media?q=&category=&attachable_type=&per_page=`.
@@ -570,6 +592,7 @@ Catatan: `path` internal attachment tidak perlu dipakai di UI; gunakan `url`.
 | PUT | `/schedules/{id}` | `schedules.update` | Update parsial |
 | DELETE | `/schedules/{id}` | `schedules.delete` | Hapus |
 | GET | `/public/schedules` | publik | Jadwal publik; filter `date` atau `from`+`to`, `per_page` |
+| GET | `/public/vehicles` | publik | Kendaraan aktif; urut `code`, tanpa pagination |
 | GET | `/settings/public-schedule` | `schedules.update` | Toggle `show_crew` |
 | PUT | `/settings/public-schedule` | `schedules.update` | Set `show_crew` (boolean) |
 | GET | `/media` | `media.view` | Filter `q,category,attachable_type,per_page` |

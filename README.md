@@ -67,6 +67,7 @@ Base URL: `/api/v1`. Kirim header `Authorization: Bearer <token>` untuk endpoint
 | Crew | `GET/POST /crews`, `GET/PUT/DELETE /crews/{id}` |
 | Jadwal | `GET /schedules`, `GET /schedules/daily?date=YYYY-MM-DD`, `POST /schedules`, `GET/PUT/DELETE /schedules/{id}` |
 | Jadwal publik | `GET /public/schedules` (publik, throttle 60/menit) |
+| Kendaraan publik | `GET /public/vehicles` (publik, throttle 60/menit) |
 | Pengaturan | `GET/PUT /settings/public-schedule` (tampilkan/sembunyikan crew di jadwal publik) |
 | User | `GET/POST /users`, `GET/PUT/DELETE /users/{id}` |
 | Role | `GET/POST /roles`, `GET/PUT/DELETE /roles/{id}`, `GET /permissions` |
@@ -74,6 +75,8 @@ Base URL: `/api/v1`. Kirim header `Authorization: Bearer <token>` untuk endpoint
 | File dokumen | `GET /attachments/{id}/file` (signed URL, 30 menit) |
 
 Response sukses: `{ success, message?, data }`. List memakai `data` + `meta` pagination. Error validasi: `{ success: false, message, errors }`.
+
+`GET /public/vehicles` hanya mengembalikan kendaraan berstatus `active`, urut `code`, tanpa pagination. Field: `id`, `code`, `name`, `plate_number`, `seat_capacity`, `year`, `vehicle_type { id, name }`, `thumbnail_url`. `notes`, status internal, dan lampiran tidak pernah diekspos.
 
 ## Dokumentasi API
 

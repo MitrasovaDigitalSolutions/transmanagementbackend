@@ -294,6 +294,15 @@ Kendaraan tanpa record dianggap `ready` tapi `is_recorded=false`, supaya fronten
 - `show_crew=false` (default): key `driver`/`kondektur` dihilangkan. `true`: hanya `{ id, name }` (null jika kosong). Field sensitif crew & `notes` tidak pernah dikirim.
 - Response memuat `meta.show_crew` + echo filter `date`/`from`/`to`.
 
+### Kendaraan Publik
+| Method | Path | Permission | Fungsi |
+| :--- | :--- | :--- | :--- |
+| GET | `/public/vehicles` | publik (throttle 60/menit) | Daftar kendaraan aktif untuk landing page |
+
+- Hanya `status = active`, eager load `vehicleType` dan `thumbnail`, urut `code` ascending, tanpa pagination.
+- Field: `id`, `code`, `name`, `plate_number`, `seat_capacity`, `year`, `vehicle_type { id, name }`, `thumbnail_url`. `year` dan `thumbnail_url` bisa null.
+- `notes`, status internal, dokumen, dan lampiran tidak pernah dikirim. Response memuat `meta.total`.
+
 ### User & Role
 | Method | Path | Permission |
 | :--- | :--- | :--- |
@@ -343,7 +352,7 @@ app/Http/Controllers/Api/V1/
 database/migrations/      vehicle_types, vehicles, crews, schedules, attachments, public_schedule_settings, permission tables
 database/seeders/         RolePermissionSeeder, SuperadminSeeder
 routes/api.php
-tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSchedule, Attachment, Media, UserRole
+tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSchedule, PublicVehicle, Attachment, Media, UserRole
 ```
 
 ## 8. Rencana Test
@@ -392,8 +401,9 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Jadwal single/range, daily view, aturan konflik & rollback: selesai.
 - Lampiran (thumbnail kendaraan, dokumen STNK/KIR, SIM crew) + gallery media: selesai.
 - Jadwal publik (`GET /public/schedules`) + toggle `show_crew` (`GET/PUT /settings/public-schedule`): selesai.
+- Kendaraan publik (`GET /public/vehicles`): selesai.
 - Seeder role + superadmin (password production wajib diisi): selesai.
-- Test: `php artisan test` → 64 passed.
+- Test: `php artisan test` → 70 passed.
 - Deviasi/penyesuaian saat implementasi:
   - Admin diberi `roles.view` agar bisa memilih role saat membuat user; CRUD role tetap hanya superadmin.
   - Hanya superadmin yang boleh memberi role `superadmin` atau mengubah/menghapus akun superadmin.
