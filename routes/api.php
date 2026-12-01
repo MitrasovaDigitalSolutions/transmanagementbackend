@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AttachmentController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CompanySettingController;
 use App\Http\Controllers\Api\V1\CrewController;
 use App\Http\Controllers\Api\V1\MediaController;
 use App\Http\Controllers\Api\V1\PublicScheduleController;
@@ -36,6 +37,8 @@ Route::prefix('v1')->group(function () {
     Route::get('public/schedules', [PublicScheduleController::class, 'index'])->middleware('throttle:60,1');
 
     Route::get('public/vehicles', [PublicVehicleController::class, 'index'])->middleware('throttle:60,1');
+
+    Route::get('public/company', [CompanySettingController::class, 'publicShow'])->middleware('throttle:60,1');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('auth/me', [AuthController::class, 'me']);
@@ -104,6 +107,11 @@ Route::prefix('v1')->group(function () {
         Route::prefix('settings')->group(function () {
             Route::get('public-schedule', [PublicScheduleController::class, 'settings'])->middleware('permission:schedules.update');
             Route::put('public-schedule', [PublicScheduleController::class, 'updateSettings'])->middleware('permission:schedules.update');
+
+            Route::get('company', [CompanySettingController::class, 'show'])->middleware('permission:settings.update');
+            Route::put('company', [CompanySettingController::class, 'update'])->middleware('permission:settings.update');
+            Route::post('company/logo', [CompanySettingController::class, 'uploadLogo'])->middleware('permission:settings.update');
+            Route::delete('company/logo', [CompanySettingController::class, 'deleteLogo'])->middleware('permission:settings.update');
         });
     });
 

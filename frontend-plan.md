@@ -116,6 +116,7 @@ API_URL=http://43.157.197.42:8090/api/v1
 | `roles.view` | ✅ | ✅ | ❌ |
 | `roles.create/update/delete` | ✅ | ❌ | ❌ |
 | `media.*` | ✅ | ✅ | ❌ |
+| `settings.update` | ✅ | ✅ | ❌ |
 
 Catatan:
 
@@ -143,6 +144,7 @@ Catatan:
 /media                    Gallery media
 /users                    Manajemen user (admin/superadmin)
 /roles                    Manajemen role (superadmin; admin read-only)
+/settings/company         Profil perusahaan (admin/superadmin)
 /profile                  Profil + logout
 ```
 
@@ -433,6 +435,14 @@ Aturan:
 - Logout.
 - Ganti nama/email/password memakai `PUT /users/{id}`; hanya role dengan `users.update` (admin/superadmin). Crew tidak bisa mengganti password sendiri.
 
+### 8.13 Profil Perusahaan (admin/superadmin)
+
+- Form nama perusahaan: `GET/PUT /settings/company`, body `{ "name": "PT ..." }` (wajib, maks. 150 karakter).
+- Logo: `POST /settings/company/logo` multipart field `logo` (jpg/jpeg/png/webp, maks. 5 MB), hapus `DELETE /settings/company/logo`.
+- Response admin & publik: `{ name: string | null, logo_url: string | null }`. `logo_path` tidak pernah dikirim.
+- Preview logo memakai `logo_url` (URL publik); fallback ke inisial/nama jika null.
+- Endpoint publik untuk landing page: `GET /public/company`, rate limit 60/menit, bentuk response sama.
+
 ## 9. Kontrak API Ringkas
 
 ### Wrapper
@@ -593,8 +603,13 @@ Catatan: `path` internal attachment tidak perlu dipakai di UI; gunakan `url`.
 | DELETE | `/schedules/{id}` | `schedules.delete` | Hapus |
 | GET | `/public/schedules` | publik | Jadwal publik; filter `date` atau `from`+`to`, `per_page` |
 | GET | `/public/vehicles` | publik | Kendaraan aktif; urut `code`, tanpa pagination |
+| GET | `/public/company` | publik | Nama + logo perusahaan untuk landing page |
 | GET | `/settings/public-schedule` | `schedules.update` | Toggle `show_crew` |
 | PUT | `/settings/public-schedule` | `schedules.update` | Set `show_crew` (boolean) |
+| GET | `/settings/company` | `settings.update` | Nama + `logo_url` perusahaan |
+| PUT | `/settings/company` | `settings.update` | Ubah `name` |
+| POST | `/settings/company/logo` | `settings.update` | Upload logo (maks. 5 MB) |
+| DELETE | `/settings/company/logo` | `settings.update` | Hapus logo |
 | GET | `/media` | `media.view` | Filter `q,category,attachable_type,per_page` |
 | PUT | `/media/{id}` | `media.update` | Edit label/expires_at |
 | POST | `/media/{id}/replace` | `media.update` | Ganti file |

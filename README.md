@@ -69,6 +69,8 @@ Base URL: `/api/v1`. Kirim header `Authorization: Bearer <token>` untuk endpoint
 | Jadwal publik | `GET /public/schedules` (publik, throttle 60/menit) |
 | Kendaraan publik | `GET /public/vehicles` (publik, throttle 60/menit) |
 | Pengaturan | `GET/PUT /settings/public-schedule` (tampilkan/sembunyikan crew di jadwal publik) |
+| Profil perusahaan | `GET/PUT /settings/company`, `POST/DELETE /settings/company/logo` (nama + logo) |
+| Profil perusahaan publik | `GET /public/company` (publik, throttle 60/menit) |
 | User | `GET/POST /users`, `GET/PUT/DELETE /users/{id}` |
 | Role | `GET/POST /roles`, `GET/PUT/DELETE /roles/{id}`, `GET /permissions` |
 | Media | `GET /media`, `PUT /media/{id}`, `POST /media/{id}/replace`, `DELETE /media/{id}` |
@@ -121,6 +123,7 @@ Hanya superadmin yang bisa memberi role `superadmin` atau mengubah/menghapus aku
 ## Media
 
 - Thumbnail kendaraan: disk `public`, maks. 5 MB (jpg/jpeg/png/webp).
+- Logo perusahaan: disk `public`, maks. 5 MB (jpg/jpeg/png/webp), diakses lewat `logo_url`.
 - Dokumen kendaraan/crew: disk `private`, maks. 10 MB (jpg/jpeg/png/webp/pdf), diakses via signed URL 30 menit.
 - Gallery membaca tabel `attachments`; file liar di disk tidak ditampilkan.
 

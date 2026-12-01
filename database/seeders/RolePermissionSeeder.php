@@ -21,6 +21,7 @@ class RolePermissionSeeder extends Seeder
             'users.view', 'users.create', 'users.update', 'users.delete',
             'roles.view', 'roles.create', 'roles.update', 'roles.delete',
             'media.view', 'media.update', 'media.delete',
+            'settings.update',
         ];
 
         foreach ($permissions as $permission) {
