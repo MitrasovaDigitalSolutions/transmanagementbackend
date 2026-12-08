@@ -247,7 +247,7 @@ class BookingTest extends TestCase
         $this->assertDatabaseCount('schedules', 0);
     }
 
-    public function test_update_only_allows_unlocked_fields_and_syncs_schedules(): void
+    public function test_update_header_fields_syncs_schedules(): void
     {
         $this->actingAsAdmin();
 
@@ -275,21 +275,257 @@ class BookingTest extends TestCase
             ->where('notes', 'Catatan baru')
             ->count());
 
-        $this->putJson("/api/v1/bookings/{$booking->id}", ['start_date' => '2026-12-20'])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors('start_date');
-
-        $this->putJson("/api/v1/bookings/{$booking->id}", ['vehicles' => [['vehicle_id' => $vehicle->id]]])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors('vehicles');
-
-        $this->putJson("/api/v1/bookings/{$booking->id}", ['end_date' => '2026-12-20'])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors('end_date');
-
         $this->putJson("/api/v1/bookings/{$booking->id}", ['dp_amount' => 10000000])
             ->assertStatus(422)
             ->assertJsonValidationErrors('dp_amount');
+    }
+
+    public function test_update_dates_rebuilds_schedules_and_keeps_booking_id(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('kondektur');
+
+        $booking = $this->createBooking($marketing, $vehicle);
+        $oldScheduleIds = Schedule::where('booking_id', $booking->id)->pluck('id')->sort()->values()->all();
+
+        $response = $this->putJson("/api/v1/bookings/{$booking->id}", [
+            'start_date' => '2026-12-20',
+            'end_date' => '2026-12-21',
+        ])->assertOk()
+            ->assertJsonPath('data.id', $booking->id)
+            ->assertJsonPath('data.start_date', '2026-12-20')
+            ->assertJsonPath('data.end_date', '2026-12-21')
+            ->assertJsonCount(2, 'data.schedules');
+
+        $this->assertSame($booking->id, $response->json('data.id'));
+        $fresh = $booking->fresh();
+        $this->assertSame('2026-12-20', $fresh->start_date->format('Y-m-d'));
+        $this->assertSame('2026-12-21', $fresh->end_date->format('Y-m-d'));
+        $this->assertSame(0, Schedule::whereIn('id', $oldScheduleIds)->count());
+        $this->assertSame(2, Schedule::where('booking_id', $booking->id)->where('status', 'booked')->count());
+        $this->assertSame(
+            ['2026-12-20', '2026-12-21'],
+            Schedule::where('booking_id', $booking->id)
+                ->orderBy('schedule_date')
+                ->get()
+                ->map(fn (Schedule $schedule) => $schedule->schedule_date->format('Y-m-d'))
+                ->all()
+        );
+        $this->assertDatabaseCount('booking_vehicles', 1);
+        $this->assertNotSame($oldScheduleIds, $response->json('data.schedules.*.id'));
+    }
+
+    public function test_update_adds_and_removes_buses(): void
+    {
+        $this->actingAsAdmin();
+
+        $first = $this->makeVehicle('B-01');
+        $second = $this->makeVehicle('B-02');
+        $marketing = $this->makeCrew('kondektur');
+
+        $booking = $this->createBooking($marketing, $first);
+
+        $this->putJson("/api/v1/bookings/{$booking->id}", [
+            'vehicles' => [
+                ['vehicle_id' => $first->id],
+                ['vehicle_id' => $second->id],
+            ],
+        ])->assertOk()
+            ->assertJsonCount(2, 'data.vehicles')
+            ->assertJsonCount(6, 'data.schedules');
+
+        $this->assertDatabaseCount('booking_vehicles', 2);
+        $this->assertSame(3, Schedule::where('vehicle_id', $first->id)->where('booking_id', $booking->id)->count());
+        $this->assertSame(3, Schedule::where('vehicle_id', $second->id)->where('booking_id', $booking->id)->count());
+
+        $this->putJson("/api/v1/bookings/{$booking->id}", [
+            'vehicles' => [
+                ['vehicle_id' => $second->id],
+            ],
+        ])->assertOk()
+            ->assertJsonCount(1, 'data.vehicles')
+            ->assertJsonCount(3, 'data.schedules');
+
+        $this->assertDatabaseCount('booking_vehicles', 1);
+        $this->assertSame(0, Schedule::where('vehicle_id', $first->id)->count());
+        $this->assertSame(3, Schedule::where('vehicle_id', $second->id)->count());
+    }
+
+    public function test_update_crew_for_one_bus_updates_all_its_schedules(): void
+    {
+        $this->actingAsAdmin();
+
+        $first = $this->makeVehicle('B-01');
+        $second = $this->makeVehicle('B-02');
+        $marketing = $this->makeCrew('kondektur');
+        $driverA = $this->makeCrew('driver');
+        $driverB = $this->makeCrew('driver');
+        $newDriver = $this->makeCrew('driver');
+
+        $booking = $this->createBooking($marketing, $first, [
+            'vehicles' => [
+                ['vehicle_id' => $first->id, 'driver_id' => $driverA->id],
+                ['vehicle_id' => $second->id, 'driver_id' => $driverB->id],
+            ],
+        ]);
+
+        $this->putJson("/api/v1/bookings/{$booking->id}", [
+            'vehicles' => [
+                ['vehicle_id' => $first->id, 'driver_id' => $newDriver->id],
+                ['vehicle_id' => $second->id, 'driver_id' => $driverB->id],
+            ],
+        ])->assertOk();
+
+        $this->assertSame(3, Schedule::where('vehicle_id', $first->id)->where('driver_id', $newDriver->id)->count());
+        $this->assertSame(3, Schedule::where('vehicle_id', $second->id)->where('driver_id', $driverB->id)->count());
+        $this->assertSame(0, Schedule::where('driver_id', $driverA->id)->count());
+        $this->assertDatabaseHas('booking_vehicles', [
+            'booking_id' => $booking->id,
+            'vehicle_id' => $first->id,
+            'driver_id' => $newDriver->id,
+        ]);
+    }
+
+    public function test_update_price_dp_customer_marketing_and_notes(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('kondektur');
+        $newMarketing = $this->makeCrew('driver');
+
+        $booking = $this->createBooking($marketing, $vehicle);
+
+        $this->putJson("/api/v1/bookings/{$booking->id}", [
+            'customer_name' => 'Budi',
+            'customer_phone' => '081299998888',
+            'marketing_id' => $newMarketing->id,
+            'total_price' => 7000000,
+            'dp_amount' => 7000000,
+            'notes' => 'Updated',
+        ])->assertOk()
+            ->assertJsonPath('data.customer_name', 'Budi')
+            ->assertJsonPath('data.marketing.id', $newMarketing->id)
+            ->assertJsonPath('data.total_price', 7000000)
+            ->assertJsonPath('data.dp_amount', 7000000)
+            ->assertJsonPath('data.remaining_amount', 0)
+            ->assertJsonPath('data.payment_status', 'paid')
+            ->assertJsonPath('data.notes', 'Updated');
+
+        $this->assertDatabaseHas('bookings', [
+            'id' => $booking->id,
+            'customer_name' => 'Budi',
+            'marketing_id' => $newMarketing->id,
+            'notes' => 'Updated',
+        ]);
+        $this->assertSame(3, Schedule::where('booking_id', $booking->id)->where('notes', 'Updated')->count());
+    }
+
+    public function test_reschedule_conflict_rolls_back_and_keeps_old_schedules(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('kondektur');
+
+        $booking = $this->createBooking($marketing, $vehicle);
+
+        $this->createBooking($marketing, $vehicle, [
+            'customer_name' => 'Budi',
+            'customer_phone' => '081299998888',
+            'start_date' => '2026-12-20',
+            'end_date' => '2026-12-21',
+        ]);
+
+        $oldScheduleIds = Schedule::where('booking_id', $booking->id)->pluck('id')->sort()->values()->all();
+
+        $this->putJson("/api/v1/bookings/{$booking->id}", [
+            'start_date' => '2026-12-20',
+            'end_date' => '2026-12-21',
+        ])->assertStatus(422)->assertJsonValidationErrors('vehicles');
+
+        $fresh = $booking->fresh();
+        $this->assertSame('2026-12-10', $fresh->start_date->format('Y-m-d'));
+        $this->assertSame('2026-12-12', $fresh->end_date->format('Y-m-d'));
+        $this->assertSame(
+            $oldScheduleIds,
+            Schedule::where('booking_id', $booking->id)->pluck('id')->sort()->values()->all()
+        );
+        $this->assertSame(3, Schedule::where('booking_id', $booking->id)->count());
+        $this->assertDatabaseCount('booking_vehicles', 2);
+    }
+
+    public function test_cancelled_booking_cannot_be_edited(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('kondektur');
+
+        $booking = $this->createBooking($marketing, $vehicle);
+
+        $this->deleteJson("/api/v1/bookings/{$booking->id}")->assertOk();
+
+        $this->putJson("/api/v1/bookings/{$booking->id}", ['customer_name' => 'Budi'])
+            ->assertStatus(422)
+            ->assertJsonPath('success', false);
+
+        $this->assertSame('Rina', $booking->fresh()->customer_name);
+    }
+
+    public function test_same_crew_on_two_buses_during_reschedule_is_rejected(): void
+    {
+        $this->actingAsAdmin();
+
+        $first = $this->makeVehicle('B-01');
+        $second = $this->makeVehicle('B-02');
+        $marketing = $this->makeCrew('kondektur');
+        $driver = $this->makeCrew('driver');
+
+        $booking = $this->createBooking($marketing, $first);
+        $oldScheduleIds = Schedule::where('booking_id', $booking->id)->pluck('id')->sort()->values()->all();
+
+        $this->putJson("/api/v1/bookings/{$booking->id}", [
+            'start_date' => '2026-12-20',
+            'end_date' => '2026-12-21',
+            'vehicles' => [
+                ['vehicle_id' => $first->id, 'driver_id' => $driver->id],
+                ['vehicle_id' => $second->id, 'driver_id' => $driver->id],
+            ],
+        ])->assertStatus(422)->assertJsonValidationErrors('vehicles');
+
+        $fresh = $booking->fresh();
+        $this->assertSame('2026-12-10', $fresh->start_date->format('Y-m-d'));
+        $this->assertSame('2026-12-12', $fresh->end_date->format('Y-m-d'));
+        $this->assertSame(
+            $oldScheduleIds,
+            Schedule::where('booking_id', $booking->id)->pluck('id')->sort()->values()->all()
+        );
+        $this->assertSame(0, Schedule::where('vehicle_id', $second->id)->count());
+    }
+
+    public function test_header_edit_still_works_when_assigned_crew_becomes_inactive(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('kondektur');
+        $driver = $this->makeCrew('driver');
+
+        $booking = $this->createBooking($marketing, $vehicle, [
+            'vehicles' => [['vehicle_id' => $vehicle->id, 'driver_id' => $driver->id]],
+        ]);
+
+        $driver->update(['status' => 'inactive']);
+
+        $this->putJson("/api/v1/bookings/{$booking->id}", [
+            'customer_name' => 'Rina Inactive Crew',
+            'total_price' => 6000000,
+        ])->assertOk()
+            ->assertJsonPath('data.customer_name', 'Rina Inactive Crew')
+            ->assertJsonPath('data.total_price', 6000000);
     }
 
     public function test_cancel_deletes_all_schedules_and_keeps_history(): void

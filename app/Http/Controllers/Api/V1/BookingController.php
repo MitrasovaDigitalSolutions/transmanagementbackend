@@ -202,21 +202,40 @@ class BookingController extends Controller
 
     public function update(Request $request, Booking $booking): JsonResponse
     {
+        if ($booking->status === 'cancelled') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Booking sudah dibatalkan.',
+            ], 422);
+        }
+
         $validated = $request->validate([
             'customer_name' => ['sometimes', 'required', 'string', 'max:100'],
             'customer_phone' => ['sometimes', 'required', 'string', 'max:30'],
             'customer_email' => ['sometimes', 'nullable', 'email', 'max:100'],
             'customer_address' => ['sometimes', 'nullable', 'string'],
             'marketing_id' => ['sometimes', 'required', 'integer', Rule::exists('crews', 'id')->where('status', 'active')],
-            'total_price' => ['sometimes', 'required', 'integer', 'min:0'],
-            'dp_amount' => ['sometimes', 'nullable', 'integer', 'min:0'],
+            'start_date' => ['sometimes', 'required', 'date'],
+            'end_date' => ['sometimes', 'required', 'date'],
             'departure_time' => ['sometimes', 'nullable', 'date_format:H:i'],
             'destination' => ['sometimes', 'nullable', 'string', 'max:150'],
+            'total_price' => ['sometimes', 'required', 'integer', 'min:0'],
+            'dp_amount' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'notes' => ['sometimes', 'nullable', 'string'],
-            'start_date' => ['prohibited'],
-            'end_date' => ['prohibited'],
-            'vehicles' => ['prohibited'],
+            'vehicles' => ['sometimes', 'required', 'array', 'min:1'],
+            'vehicles.*.vehicle_id' => ['required', 'integer', 'distinct', Rule::exists('vehicles', 'id')->where('status', 'active')],
+            'vehicles.*.driver_id' => ['nullable', 'integer', 'exists:crews,id'],
+            'vehicles.*.kondektur_id' => ['nullable', 'integer', 'exists:crews,id'],
         ]);
+
+        $start = Carbon::parse($validated['start_date'] ?? $booking->start_date);
+        $end = Carbon::parse($validated['end_date'] ?? $booking->end_date);
+
+        if ($end->lt($start)) {
+            throw ValidationException::withMessages([
+                'end_date' => 'Tanggal selesai tidak boleh sebelum tanggal mulai.',
+            ]);
+        }
 
         $totalPrice = (int) ($validated['total_price'] ?? $booking->total_price);
         $dpAmount = array_key_exists('dp_amount', $validated) ? (int) ($validated['dp_amount'] ?? 0) : (int) $booking->dp_amount;
@@ -227,26 +246,182 @@ class BookingController extends Controller
             ]);
         }
 
-        DB::transaction(function () use ($booking, $validated, $dpAmount) {
+        $vehiclesProvided = array_key_exists('vehicles', $validated);
+
+        $effectiveVehicles = $vehiclesProvided
+            ? $validated['vehicles']
+            : $booking->vehicles->map(fn (BookingVehicle $bookingVehicle) => [
+                'vehicle_id' => $bookingVehicle->vehicle_id,
+                'driver_id' => $bookingVehicle->driver_id,
+                'kondektur_id' => $bookingVehicle->kondektur_id,
+            ])->all();
+
+        if ($vehiclesProvided) {
+            $this->validateVehicles($effectiveVehicles);
+        }
+
+        $normalize = fn (array $item) => [
+            'vehicle_id' => (int) $item['vehicle_id'],
+            'driver_id' => isset($item['driver_id']) ? (int) $item['driver_id'] : null,
+            'kondektur_id' => isset($item['kondektur_id']) ? (int) $item['kondektur_id'] : null,
+        ];
+
+        $currentVehicles = $booking->vehicles
+            ->map(fn (BookingVehicle $bookingVehicle) => $normalize([
+                'vehicle_id' => $bookingVehicle->vehicle_id,
+                'driver_id' => $bookingVehicle->driver_id,
+                'kondektur_id' => $bookingVehicle->kondektur_id,
+            ]))
+            ->sortBy('vehicle_id')
+            ->values()
+            ->all();
+
+        $requestedVehicles = collect($effectiveVehicles)
+            ->map(fn (array $item) => $normalize($item))
+            ->sortBy('vehicle_id')
+            ->values()
+            ->all();
+
+        $datesChanged = $start->toDateString() !== $booking->start_date->toDateString()
+            || $end->toDateString() !== $booking->end_date->toDateString();
+        $vehiclesChanged = $requestedVehicles !== $currentVehicles;
+        $rebuild = $datesChanged || $vehiclesChanged;
+
+        $departureTime = array_key_exists('departure_time', $validated)
+            ? $validated['departure_time']
+            : ($booking->departure_time ? Carbon::parse($booking->departure_time)->format('H:i') : null);
+        $destination = array_key_exists('destination', $validated) ? $validated['destination'] : $booking->destination;
+        $notes = array_key_exists('notes', $validated) ? $validated['notes'] : $booking->notes;
+
+        DB::transaction(function () use ($booking, $validated, $start, $end, $dpAmount, $effectiveVehicles, $rebuild, $departureTime, $destination, $notes) {
             $data = $validated;
+            unset($data['vehicles']);
+            $data['start_date'] = $start->toDateString();
+            $data['end_date'] = $end->toDateString();
 
             if (array_key_exists('dp_amount', $data)) {
                 $data['dp_amount'] = $dpAmount;
             }
 
+            if (! $rebuild) {
+                $booking->update($data);
+
+                $scheduleData = array_intersect_key($data, array_flip(['departure_time', 'destination', 'notes']));
+
+                if ($scheduleData) {
+                    $booking->schedules()->update($scheduleData);
+                }
+
+                return;
+            }
+
+            $booking->schedules()->delete();
             $booking->update($data);
 
-            $scheduleData = array_intersect_key($data, array_flip(['departure_time', 'destination', 'notes']));
+            $existingVehicles = $booking->vehicles()->get()
+                ->keyBy(fn (BookingVehicle $bookingVehicle) => (string) $bookingVehicle->vehicle_id);
+            $desiredVehicleIds = [];
 
-            if ($scheduleData) {
-                $booking->schedules()->update($scheduleData);
+            foreach ($effectiveVehicles as $item) {
+                $vehicleId = (int) $item['vehicle_id'];
+                $desiredVehicleIds[] = $vehicleId;
+
+                $crew = [
+                    'driver_id' => isset($item['driver_id']) ? (int) $item['driver_id'] : null,
+                    'kondektur_id' => isset($item['kondektur_id']) ? (int) $item['kondektur_id'] : null,
+                ];
+
+                if ($existingVehicles->has((string) $vehicleId)) {
+                    $existingVehicles->get((string) $vehicleId)->update($crew);
+                } else {
+                    $booking->vehicles()->create($crew + ['vehicle_id' => $vehicleId]);
+                }
             }
-        });
+
+            foreach ($existingVehicles as $bookingVehicle) {
+                if (! in_array((int) $bookingVehicle->vehicle_id, $desiredVehicleIds, true)) {
+                    $bookingVehicle->delete();
+                }
+            }
+
+            $bookingVehicles = $booking->vehicles()->get()
+                ->keyBy(fn (BookingVehicle $bookingVehicle) => (string) $bookingVehicle->vehicle_id);
+            $crewByDate = [];
+
+            foreach ($effectiveVehicles as $item) {
+                $bookingVehicle = $bookingVehicles->get((string) $item['vehicle_id']);
+                $crewIds = array_values(array_filter([$bookingVehicle->driver_id, $bookingVehicle->kondektur_id]));
+
+                foreach (CarbonPeriod::create($start, $end) as $date) {
+                    $dateString = $date->toDateString();
+
+                    $schedule = Schedule::query()
+                        ->where('vehicle_id', $bookingVehicle->vehicle_id)
+                        ->whereDate('schedule_date', $dateString)
+                        ->first();
+
+                    if ($schedule && ($schedule->booking_id !== null || $schedule->status !== 'ready')) {
+                        throw ValidationException::withMessages([
+                            'vehicles' => "Kendaraan sudah terpakai pada tanggal {$dateString}.",
+                        ]);
+                    }
+
+                    foreach ($crewIds as $crewId) {
+                        if (isset($crewByDate[$dateString][$crewId])) {
+                            throw ValidationException::withMessages([
+                                'vehicles' => "Crew yang sama tidak boleh ditugaskan ke lebih dari satu kendaraan pada tanggal {$dateString}.",
+                            ]);
+                        }
+                    }
+
+                    if ($crewIds) {
+                        $conflict = Schedule::query()
+                            ->where('vehicle_id', '!=', $bookingVehicle->vehicle_id)
+                            ->whereDate('schedule_date', $dateString)
+                            ->where(function ($query) use ($crewIds) {
+                                $query->whereIn('driver_id', $crewIds)
+                                    ->orWhereIn('kondektur_id', $crewIds);
+                            })
+                            ->exists();
+
+                        if ($conflict) {
+                            throw ValidationException::withMessages([
+                                'vehicles' => "Crew sudah bertugas di kendaraan lain pada tanggal {$dateString}.",
+                            ]);
+                        }
+                    }
+
+                    foreach ($crewIds as $crewId) {
+                        $crewByDate[$dateString][$crewId] = true;
+                    }
+
+                    $attributes = [
+                        'booking_id' => $booking->id,
+                        'booking_vehicle_id' => $bookingVehicle->id,
+                        'status' => 'booked',
+                        'departure_time' => $departureTime,
+                        'destination' => $destination,
+                        'driver_id' => $bookingVehicle->driver_id,
+                        'kondektur_id' => $bookingVehicle->kondektur_id,
+                        'notes' => $notes,
+                    ];
+
+                    if ($schedule) {
+                        $schedule->update($attributes);
+                    } else {
+                        Schedule::create($attributes + [
+                            'vehicle_id' => $bookingVehicle->vehicle_id,
+                            'schedule_date' => $dateString,
+                        ]);
+                    }
+                }
+            }
+        }, 3);
 
         return response()->json([
             'success' => true,
             'message' => 'Booking berhasil diperbarui.',
-            'data' => $this->format($booking),
+            'data' => $this->format($booking->fresh()),
         ]);
     }
 

@@ -1467,16 +1467,13 @@
                                     "marketing_id": {
                                         "type": "integer"
                                     },
-                                    "total_price": {
-                                        "type": "integer",
-                                        "minimum": 0
+                                    "start_date": {
+                                        "type": "string",
+                                        "format": "date-time"
                                     },
-                                    "dp_amount": {
-                                        "type": [
-                                            "integer",
-                                            "null"
-                                        ],
-                                        "minimum": 0
+                                    "end_date": {
+                                        "type": "string",
+                                        "format": "date-time"
                                     },
                                     "departure_time": {
                                         "type": [
@@ -1491,20 +1488,50 @@
                                         ],
                                         "maxLength": 150
                                     },
+                                    "total_price": {
+                                        "type": "integer",
+                                        "minimum": 0
+                                    },
+                                    "dp_amount": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "minimum": 0
+                                    },
                                     "notes": {
                                         "type": [
                                             "string",
                                             "null"
                                         ]
                                     },
-                                    "start_date": {
-                                        "type": "string"
-                                    },
-                                    "end_date": {
-                                        "type": "string"
-                                    },
                                     "vehicles": {
-                                        "type": "string"
+                                        "type": "array",
+                                        "items": {
+                                            "type": "object",
+                                            "properties": {
+                                                "vehicle_id": {
+                                                    "type": "integer"
+                                                },
+                                                "driver_id": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "kondektur_id": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "vehicle_id"
+                                            ]
+                                        },
+                                        "minItems": 1,
+                                        "uniqueItems": true
                                     }
                                 }
                             }

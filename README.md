@@ -128,7 +128,7 @@ Hanya superadmin yang bisa memberi role `superadmin` atau mengubah/menghapus aku
 - `POST /bookings` membuat satu schedule per bus per tanggal dengan status `booked`; semua dicek dalam satu transaksi.
 - Jika bus/crew bentrok, seluruh booking rollback (tidak ada partial).
 - Schedule `booked` tidak bisa diubah/dihapus lewat `/schedules`; cancel lewat `DELETE /bookings/{id}`.
-- `PUT /bookings/{id}` hanya untuk customer/marketing/harga/DP/jam/tujuan/catatan; tanggal, bus, dan crew terkunci.
+- `PUT /bookings/{id}` bisa mengubah customer/marketing/harga/DP/jam/tujuan/catatan sekaligus tanggal, bus, dan crew per bus (berlaku untuk semua tanggal). Reschedule/rebuild schedule dilakukan atomik tanpa cancel/rebook; konflik membalas 422 dan me-rollback ke data lama.
 - DP boleh 0. `payment_status`: `unpaid` (DP 0), `dp_paid`, atau `paid`.
 - Customer, harga, DP, dan marketing tidak pernah dikirim ke endpoint publik.
 - Kontrak frontend: [frontend-booking-plan.md](frontend-booking-plan.md).

@@ -1,6 +1,6 @@
 # TransManagement — Rencana Backend Manajemen Armada
 
-Status: **implementasi selesai (M1–M5)** — 97 test hijau. Catatan operasional ada di bagian 11.
+Status: **implementasi selesai (M1-M5)** - 105 test hijau. Catatan operasional ada di bagian 11.
 
 ## 1. Tujuan & Scope
 
@@ -337,7 +337,7 @@ Kendaraan tanpa record dianggap `ready` tapi `is_recorded=false`, supaya fronten
 | GET | `/bookings?status=&from=&to=&q=&vehicle_id=&marketing_id=&per_page=` | `bookings.view` | List booking + relasi |
 | POST | `/bookings` | `bookings.create` | Buat booking multi-bus + schedule |
 | GET | `/bookings/{id}` | `bookings.view` | Detail booking, bus, crew, schedule |
-| PUT | `/bookings/{id}` | `bookings.update` | Edit header booking |
+| PUT | `/bookings/{id}` | `bookings.update` | Edit booking termasuk tanggal/bus/crew per bus (atomik) |
 | DELETE | `/bookings/{id}` | `bookings.delete` | Cancel seluruh booking |
 
 **POST `/bookings`**:
@@ -369,7 +369,7 @@ Perilaku:
 - Satu schedule dibuat per bus per tanggal dengan status `booked` dan `booking_id`.
 - Cek bentrok bus/crew dalam transaksi; jika gagal, seluruh booking rollback.
 - Schedule `booked` tidak bisa diubah/dihapus lewat `/schedules`.
-- `PUT /bookings/{id}` hanya customer/marketing/harga/DP/jam/tujuan/catatan; tanggal/bus/crew `prohibited` (422).
+- `PUT /bookings/{id}` bisa mengubah header (customer/marketing/harga/DP/jam/tujuan/catatan) dan juga tanggal, bus, serta driver/kondektur per bus. Jika tanggal atau bus/crew berubah, semua schedule booking dihapus lalu dibuat ulang dalam satu transaksi; booking ID tetap. Schedule `ready` yang belum terpakai boleh dipakai ulang; konflik bus/crew 422 dan me-rollback ke data lama.
 - `DELETE /bookings/{id}` cancel seluruh booking, menghapus semua schedule-nya, dan menyimpan history booking `cancelled`.
 - Customer/harga/DP/marketing tidak diekspos di endpoint publik.
 
@@ -449,7 +449,7 @@ Perilaku:
 19. DP boleh 0; `payment_status` dihitung dari DP terhadap total (`unpaid` / `dp_paid` / `paid`).
 20. Booking membuat schedule `booked` dan langsung mengunci schedule tersebut; edit/hapus schedule booking ditolak 422.
 21. Cancel booking membatalkan seluruh bus dan menghapus semua schedule terkait; booking tetap tersimpan sebagai history `cancelled`.
-22. Perubahan tanggal/bus/crew booking tidak diperbolehkan lewat PUT; harus cancel lalu buat booking baru.
+22. Perubahan tanggal/bus/crew booking dilakukan lewat PUT dan membangun ulang schedule secara atomik; booking ID stabil, schedule ID boleh berubah, dan konflik me-rollback tanpa cancel/rebook.
 
 ## 7. Struktur Folder
 
@@ -483,7 +483,7 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Lampiran: upload thumbnail & dokumen (fake Storage), thumbnail baru menggantikan lama, file non-image ditolak untuk thumbnail, PDF diterima untuk dokumen, hapus attachment menghapus file, crew read-only 403.
 - Gallery: list + search `q` & filter category, replace file (file lama hilang), edit label/expires_at, hapus, signed URL dokumen bisa diakses tanpa token dan expired setelah 30 menit.
 - User & role: CRUD, assign role, role dipakai tidak bisa dihapus, tidak bisa hapus diri sendiri.
-- Booking: create single/multi bus, customer/marketing wajib, driver/kondektur opsional, DP 0/parsial/penuh, konflik bus/crew rollback, update field terkunci, cancel seluruh booking, schedule lock, public schedule hanya thumbnail + crew toggle, crew 403.
+- Booking: create single/multi bus, customer/marketing wajib, driver/kondektur opsional, DP 0/parsial/penuh, konflik bus/crew rollback, update header, edit tanggal/bus/crew atomik + rollback konflik, crew per bus berlaku semua tanggal, booking ID stabil, cancel seluruh booking, schedule lock, public schedule hanya thumbnail + crew toggle, crew 403.
 
 ## 9. Milestone
 
@@ -507,7 +507,7 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Gallery berbasis tabel `attachments` (bukan scan disk seperti LandingPage), jadi file di luar DB tidak muncul.
 - Thumbnail disajikan publik; dokumen lewat signed URL 30 menit. Belum ada virus scan/watermark.
 - Booking memakai customer inline (belum ada master customer), satu marketing per booking, dan satu driver + satu kondektur opsional per bus.
-- Booking mengunci schedule segera saat dibuat; cancel = seluruh booking. Belum ada reschedule/partial cancel.
+- Booking mengunci schedule segera saat dibuat; edit tanggal/bus/crew memakai PUT atomik (rebuild schedule), cancel = seluruh booking. Belum ada partial cancel.
 - Harga/DP integer rupiah; belum ada payment gateway/riwayat pembayaran.
 
 ## 11. Status Implementasi
@@ -519,9 +519,9 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Jadwal publik (`GET /public/schedules`) + toggle `show_crew` (`GET/PUT /settings/public-schedule`): selesai.
 - Kendaraan publik (`GET /public/vehicles`): selesai.
 - Profil perusahaan (`GET/PUT /settings/company`, `POST/DELETE /settings/company/logo`, `GET /public/company`): selesai.
-- Booking (`GET/POST /bookings`, `GET/PUT/DELETE /bookings/{id}`), schedule lock, customer inline, marketing wajib, multi-bus, harga/DP: selesai.
+- Booking (`GET/POST /bookings`, `GET/PUT/DELETE /bookings/{id}`), schedule lock, customer inline, marketing wajib, multi-bus, harga/DP, edit tanggal/bus/crew atomik: selesai.
 - Seeder role + superadmin (password production wajib diisi): selesai.
-- Test: `php artisan test` → 97 passed.
+- Test: `php artisan test` → 105 passed.
 - Full reset production 8 Des 2026: akun `admin@mitratrans.com` (superadmin) + `crew@mitratrans.com` (crew); kendaraan, tipe kendaraan, crew, jadwal, booking, lampiran/file dihapus; role/permission, company settings, dan public-schedule settings dipertahankan. Backup `db-20261208-135857.dump` + `storage-20261208-135857.tar.gz`; restore check OK.
 - Deviasi/penyesuaian saat implementasi:
   - Admin diberi `roles.view` agar bisa memilih role saat membuat user; CRUD role tetap hanya superadmin.

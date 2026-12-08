@@ -3,7 +3,7 @@
 Dokumen ini adalah **delta plan** untuk frontend engineer. Dokumen utama tetap
 [frontend-plan.md](frontend-plan.md); fokus di sini hanya perubahan untuk fitur booking.
 
-Status backend: **implemented, 97 test hijau**. Base URL production:
+Status backend: **implemented, 105 test hijau**. Base URL production:
 `http://43.157.197.42:8090/api/v1`.
 
 ## 1. Konsep
@@ -13,6 +13,7 @@ Status backend: **implemented, 97 test hijau**. Base URL production:
 - Satu booking punya satu header (customer, marketing, tanggal, harga, DP) dan banyak bus.
 - Setiap bus punya driver dan kondektur **opsional**; marketing **wajib** di level booking.
 - Booking membuat satu schedule per bus per tanggal, status `booked`, dan langsung mengunci schedule.
+- Edit booking lewat `PUT` bisa mengubah tanggal, bus, dan crew per bus sekaligus; schedule dibangun ulang secara atomik tanpa cancel/rebook. Booking ID tetap, schedule ID boleh berubah.
 - Cancel booking membatalkan seluruh booking dan menghapus semua schedule-nya.
 - Harga dan DP adalah angka rupiah bulat di level booking, bukan per bus.
 
@@ -218,18 +219,27 @@ Response `201` dengan `success`, `message`, `data` (bentuk detail).
 
 ### 5.4 Update
 
-`PUT /bookings/{id}`
+`PUT /bookings/{id}` — semua field opsional (`sometimes`).
 
-Hanya field berikut yang boleh dikirim:
+Boleh dikirim:
 - `customer_name`, `customer_phone`, `customer_email`, `customer_address`
 - `marketing_id`
-- `total_price`, `dp_amount`
+- `start_date`, `end_date`
 - `departure_time`, `destination`, `notes`
+- `total_price`, `dp_amount`
+- `vehicles`: array `{ vehicle_id, driver_id?, kondektur_id? }` (validasi sama dengan create)
 
-Field `start_date`, `end_date`, `vehicles`, dan perubahan crew **dilarang**; backend
-mengembalikan `422`. Untuk mengubah tanggal/bus/crew, cancel booking lalu buat booking baru.
+Perilaku:
+- Booking `cancelled` tidak bisa diedit; backend membalas `422`.
+- Crew per bus berlaku untuk semua tanggal bus tersebut, bukan per tanggal.
+- Jika `start_date`/`end_date` atau `vehicles`/crew berubah, backend menghapus semua schedule booking lalu membuat ulang dalam satu transaksi:
+  - Booking ID tetap; schedule ID boleh berubah.
+  - Schedule `ready` yang belum dipakai boleh dipakai ulang.
+  - Konflik bus/crew (dengan booking lain, atau crew yang sama di dua bus pada tanggal yang sama) membalas `422` dan seluruh perubahan di-rollback. Data lama (tanggal, bus, crew, schedule) tetap.
+  - Bus yang dihapus dari `vehicles` dilepas schedule-nya dan kembali bebas.
+- Jika tanggal dan bus/crew tidak berubah, hanya header yang diupdate; `departure_time`, `destination`, dan `notes` ikut disinkronkan ke semua schedule.
 
-Perubahan `departure_time`, `destination`, dan `notes` ikut disinkronkan ke semua schedule.
+Tidak perlu cancel/rebook untuk mengubah tanggal/bus/crew. `dp_amount` divalidasi terhadap `total_price` hasil gabungan (nilai baru atau lama).
 
 ### 5.5 Cancel
 
@@ -295,13 +305,14 @@ Tampilkan:
 - Total, DP, sisa.
 - Daftar bus + driver/kondektur + thumbnail.
 - Daftar schedule yang dihasilkan (tanggal + status).
-- Tombol Edit (hanya field header), Cancel (konfirmasi), dan link ke jadwal per bus.
+- Tombol Edit (header + tanggal/bus/crew), Cancel (konfirmasi), dan link ke jadwal per bus.
 
 Edit:
-- Form edit hanya mengirim field yang diizinkan.
-- Jangan kirim `start_date`, `end_date`, `vehicles`, `driver_id`, `kondektur_id` saat edit;
-  backend akan menolak.
-- Untuk reschedule, arahkan user ke cancel + buat booking baru.
+- Form edit bisa mengirim field header, tanggal, dan `vehicles` (bus + driver/kondektur per bus).
+- Crew per bus berlaku untuk semua tanggal bus tersebut.
+- Booking ID tetap setelah edit; schedule ID boleh berubah.
+- Konflik reschedule/bus/crew membalas `422` dan me-rollback; data lama tetap tampil.
+- Cancel tetap membatalkan seluruh booking, bukan per bus.
 
 ## 8. Dampak ke halaman jadwal yang sudah ada
 
@@ -356,7 +367,9 @@ sebagai berhasil jika response bukan `201`.
 - DP parsial dan DP penuh; cek badge/payment status.
 - Customer/marketing wajib; marketing dari crew tipe driver/kondektur.
 - Duplikat bus dan crew bentrok.
-- Edit header berhasil; edit tanggal/bus ditolak 422.
+- Edit header, tanggal, bus, dan crew per bus berhasil; crew satu bus berlaku semua tanggal.
+- Reschedule konflik (bus/crew bentrok atau crew dobel di dua bus) 422 dan rollback; data lama tetap.
+- Edit booking `cancelled` 422.
 - Cancel booking; schedule hilang dari kalender; cancel kedua 422.
 - Schedule `booked` tidak bisa edit/delete.
 - List filter status/from/to/q/vehicle/marketing + pagination.
@@ -369,7 +382,7 @@ sebagai berhasil jika response bukan `201`.
 - Satu marketing per booking; marketing boleh crew tipe apa pun.
 - Satu driver dan satu kondektur per bus, keduanya opsional.
 - Harga/DP integer rupiah; belum ada payment gateway/riwayat pembayaran.
-- Belum ada reschedule; cancel lalu buat booking baru.
+- Reschedule/perubahan bus/crew lewat PUT atomik; booking ID stabil, schedule ID boleh berubah. Cancel tetap seluruh booking.
 - Cancel = seluruh booking, bukan per bus.
 - Setelah full reset production, data operasional kosong; akun admin/crew dipertahankan.
 - Booking list/detail memakai bentuk data yang sama; jangan membuat wrapper berbeda.
