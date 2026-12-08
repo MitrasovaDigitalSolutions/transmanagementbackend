@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Booking;
 use App\Models\Crew;
 use App\Models\Schedule;
 use App\Models\User;
@@ -254,6 +255,87 @@ class ScheduleTest extends TestCase
         ])->assertForbidden();
     }
 
+    public function test_manual_schedule_create_is_rejected_on_booked_date(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $schedule = $this->makeBookedSchedule($vehicle, '2026-12-10');
+
+        $this->postJson('/api/v1/schedules', [
+            'vehicle_id' => $vehicle->id,
+            'schedule_date' => '2026-12-10',
+            'status' => 'in_use',
+        ])->assertStatus(422)->assertJsonValidationErrors('schedule_date');
+
+        $this->assertDatabaseHas('schedules', [
+            'id' => $schedule->id,
+            'status' => 'booked',
+        ]);
+    }
+
+    public function test_update_and_destroy_are_locked_on_booked_schedule(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $schedule = $this->makeBookedSchedule($vehicle, '2026-12-10');
+
+        $this->putJson("/api/v1/schedules/{$schedule->id}", ['status' => 'maintenance'])
+            ->assertStatus(422)
+            ->assertJsonPath('success', false);
+
+        $this->deleteJson("/api/v1/schedules/{$schedule->id}")
+            ->assertStatus(422)
+            ->assertJsonPath('success', false);
+
+        $this->assertDatabaseHas('schedules', [
+            'id' => $schedule->id,
+            'status' => 'booked',
+        ]);
+    }
+
+    public function test_index_and_daily_show_booked_status(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $this->makeBookedSchedule($vehicle, '2026-12-10');
+
+        $this->getJson('/api/v1/schedules?status=booked')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.status', 'booked')
+            ->assertJsonPath('data.0.booking.status', 'confirmed');
+
+        $daily = $this->getJson('/api/v1/schedules/daily?date=2026-12-10')
+            ->assertOk()
+            ->assertJsonPath('data.0.status', 'booked')
+            ->assertJsonPath('meta.ready', 0)
+            ->assertJsonPath('meta.recorded', 1);
+
+        $this->assertNotNull($daily->json('data.0.schedule'));
+    }
+
+    public function test_crew_schedule_view_does_not_expose_booking_customer_or_price(): void
+    {
+        $vehicle = $this->makeVehicle('B-01');
+        $this->makeBookedSchedule($vehicle, '2026-12-10');
+
+        $this->actingAsCrew();
+
+        $booking = $this->getJson('/api/v1/schedules')
+            ->assertOk()
+            ->json('data.0.booking');
+
+        $this->assertArrayHasKey('id', $booking);
+        $this->assertArrayHasKey('status', $booking);
+        $this->assertArrayNotHasKey('customer_name', $booking);
+        $this->assertArrayNotHasKey('customer_phone', $booking);
+        $this->assertArrayNotHasKey('total_price', $booking);
+        $this->assertArrayNotHasKey('dp_amount', $booking);
+    }
+
     private function actingAsAdmin(): void
     {
         $user = User::factory()->create();
@@ -297,5 +379,32 @@ class ScheduleTest extends TestCase
         }
 
         return Crew::create($attributes);
+    }
+
+    private function makeBookedSchedule(Vehicle $vehicle, string $date): Schedule
+    {
+        $marketing = $this->makeCrew('kondektur');
+
+        $booking = Booking::create([
+            'customer_name' => 'Rina',
+            'customer_phone' => '081211112222',
+            'marketing_id' => $marketing->id,
+            'start_date' => $date,
+            'end_date' => $date,
+            'total_price' => 5000000,
+            'dp_amount' => 0,
+            'status' => 'confirmed',
+        ]);
+
+        $bookingVehicle = $booking->vehicles()->create(['vehicle_id' => $vehicle->id]);
+
+        return Schedule::create([
+            'vehicle_id' => $vehicle->id,
+            'booking_id' => $booking->id,
+            'booking_vehicle_id' => $bookingVehicle->id,
+            'schedule_date' => $date,
+            'status' => 'booked',
+            'destination' => 'Bandung',
+        ]);
     }
 }

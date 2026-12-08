@@ -12,6 +12,8 @@ class Schedule extends Model
 
     protected $fillable = [
         'vehicle_id',
+        'booking_id',
+        'booking_vehicle_id',
         'schedule_date',
         'status',
         'departure_time',
@@ -31,6 +33,16 @@ class Schedule extends Model
     public function vehicle(): BelongsTo
     {
         return $this->belongsTo(Vehicle::class);
+    }
+
+    public function booking(): BelongsTo
+    {
+        return $this->belongsTo(Booking::class);
+    }
+
+    public function bookingVehicle(): BelongsTo
+    {
+        return $this->belongsTo(BookingVehicle::class);
     }
 
     public function driver(): BelongsTo

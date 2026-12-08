@@ -1,15 +1,16 @@
 # TransManagement — Rencana Backend Manajemen Armada
 
-Status: **implementasi selesai (M1–M4)** — 79 test hijau. Catatan operasional ada di bagian 11.
+Status: **implementasi selesai (M1–M5)** — 97 test hijau. Catatan operasional ada di bagian 11.
 
 ## 1. Tujuan & Scope
 
-Backend API untuk mengelola armada kendaraan (bukan hanya bus), crew (driver/kondektur), dan jadwal ketersediaan armada per hari, plus role & permission.
+Backend API untuk mengelola armada kendaraan (bukan hanya bus), crew (driver/kondektur), jadwal ketersediaan armada per hari, booking multi-bus, plus role & permission.
 
 **In scope**
 - Auth token (Sanctum), user admin/operator/crew.
 - Master tipe kendaraan (bus, elf, hiace, MPV, dll).
 - CRUD kendaraan, crew, jadwal.
+- Booking multi-bus: customer inline, marketing wajib, harga total + DP, crew per bus opsional.
 - Upload thumbnail kendaraan + dokumen penting (STNK/KIR) dan dokumen crew (foto SIM).
 - Gallery media: lihat/cari semua gambar & dokumen, ganti file, edit label, hapus.
 - Tampilan jadwal per kendaraan (kalender) dan per hari (kendaraan mana yang ready).
@@ -18,7 +19,7 @@ Backend API untuk mengelola armada kendaraan (bukan hanya bus), crew (driver/kon
 - Feature test untuk aturan bisnis utama.
 
 **Out of scope (bisa menyusul)**
-Frontend, booking/tiket penumpang, pembayaran, GPS tracking, work order maintenance, multi-tenant.
+Frontend, tiket penumpang, payment gateway, GPS tracking, work order maintenance, multi-tenant.
 
 ## 2. Stack & Konvensi
 
@@ -44,7 +45,7 @@ Mengikuti format LandingPage:
 | Role | Hak |
 | :--- | :--- |
 | **superadmin** | Semua permission, termasuk kelola role & user. |
-| **admin** | CRUD kendaraan, tipe kendaraan, crew, jadwal, kelola user, lihat daftar role (untuk assign), kelola gallery media, profil perusahaan. Tidak bisa CRUD role/permission. |
+| **admin** | CRUD kendaraan, tipe kendaraan, crew, jadwal, booking, kelola user, lihat daftar role (untuk assign), kelola gallery media, profil perusahaan. Tidak bisa CRUD role/permission. |
 | **crew** | `vehicles.view`, `schedules.view` saja (read-only). Satu akun global untuk crew. |
 
 Daftar permission:
@@ -54,6 +55,7 @@ vehicles.view          vehicles.create          vehicles.update          vehicle
 vehicle-types.view     vehicle-types.create     vehicle-types.update     vehicle-types.delete
 crews.view             crews.create             crews.update             crews.delete
 schedules.view         schedules.create         schedules.update         schedules.delete
+bookings.view          bookings.create          bookings.update          bookings.delete
 users.view             users.create             users.update             users.delete
 roles.view             roles.create             roles.update             roles.delete
 media.view             media.update             media.delete
@@ -111,8 +113,10 @@ Tabel bawaan Laravel (`name`, `email`, `password`) + tabel Spatie (`roles`, `per
 | :--- | :--- | :--- |
 | id | bigint | PK |
 | vehicle_id | FK vehicles | restrict on delete |
+| booking_id | FK bookings, nullable | null on delete; diisi untuk schedule booking |
+| booking_vehicle_id | FK booking_vehicles, nullable | null on delete |
 | schedule_date | date | |
-| status | string | `ready` / `in_use` / `maintenance` / `off`, default `ready` |
+| status | string | `ready` / `in_use` / `maintenance` / `off` / `booked`, default `ready` |
 | departure_time | time, nullable | jam/trip |
 | destination | string(150), nullable | tujuan pemakaian |
 | driver_id | FK crews, nullable | harus crew `driver` |
@@ -122,8 +126,43 @@ Tabel bawaan Laravel (`name`, `email`, `password`) + tabel Spatie (`roles`, `per
 
 Constraint & index:
 - **Unik `(vehicle_id, schedule_date)`** — satu record per kendaraan per hari.
-- Index `(schedule_date, status)` untuk tampilan harian.
+- Index `(schedule_date, status)` untuk tampilan harian; index `booking_id`.
 - `driver_id != kondektur_id`.
+- Schedule `booked` dibuat oleh booking dan tidak bisa diedit/dihapus lewat endpoint schedule.
+
+### bookings
+| Kolom | Tipe | Aturan |
+| :--- | :--- | :--- |
+| id | bigint | PK |
+| customer_name | string(100) | wajib |
+| customer_phone | string(30) | wajib |
+| customer_email | string(100), nullable | |
+| customer_address | text, nullable | |
+| marketing_id | FK crews | wajib; crew aktif tipe apa pun |
+| start_date | date | wajib |
+| end_date | date | wajib; >= start_date |
+| departure_time | time, nullable | |
+| destination | string(150), nullable | |
+| total_price | unsignedBigInteger | rupiah bulat |
+| dp_amount | unsignedBigInteger | default 0; <= total_price |
+| status | string | `confirmed` / `cancelled` |
+| notes | text, nullable | |
+| created_by | FK users, nullable | null on delete |
+| timestamps | | |
+
+Accessor: `remaining_amount`, `payment_status` (`unpaid` / `dp_paid` / `paid`).
+
+### booking_vehicles
+| Kolom | Tipe | Aturan |
+| :--- | :--- | :--- |
+| id | bigint | PK |
+| booking_id | FK bookings | cascade on delete |
+| vehicle_id | FK vehicles | restrict on delete |
+| driver_id | FK crews, nullable | harus crew `driver` aktif |
+| kondektur_id | FK crews, nullable | harus crew `kondektur` aktif |
+| timestamps | | |
+
+Constraint: unik `(booking_id, vehicle_id)`.
 
 ### attachments (polymorphic)
 | Kolom | Tipe | Aturan |
@@ -292,6 +331,48 @@ Perilaku:
 
 Kendaraan tanpa record dianggap `ready` tapi `is_recorded=false`, supaya frontend bisa membedakan "sudah dicek ready" vs "belum diisi".
 
+### Booking
+| Method | Path | Permission | Fungsi |
+| :--- | :--- | :--- | :--- |
+| GET | `/bookings?status=&from=&to=&q=&vehicle_id=&marketing_id=&per_page=` | `bookings.view` | List booking + relasi |
+| POST | `/bookings` | `bookings.create` | Buat booking multi-bus + schedule |
+| GET | `/bookings/{id}` | `bookings.view` | Detail booking, bus, crew, schedule |
+| PUT | `/bookings/{id}` | `bookings.update` | Edit header booking |
+| DELETE | `/bookings/{id}` | `bookings.delete` | Cancel seluruh booking |
+
+**POST `/bookings`**:
+```json
+{
+  "customer_name": "Rina",
+  "customer_phone": "081211112222",
+  "customer_email": "rina@example.com",
+  "customer_address": "Jl. Contoh No. 1",
+  "marketing_id": 2,
+  "start_date": "2026-12-10",
+  "end_date": "2026-12-12",
+  "departure_time": "08:00",
+  "destination": "Bandung",
+  "total_price": 5000000,
+  "dp_amount": 1000000,
+  "notes": "Trip keluarga",
+  "vehicles": [
+    { "vehicle_id": 1, "driver_id": 2, "kondektur_id": 3 },
+    { "vehicle_id": 2, "driver_id": null, "kondektur_id": null }
+  ]
+}
+```
+
+Perilaku:
+- Customer disimpan inline; marketing wajib, boleh crew tipe apa pun selama aktif.
+- Harga/DP per booking, bukan per bus; DP boleh 0 dan tidak boleh > total.
+- Driver/kondektur per bus opsional; harus tipe yang sesuai dan aktif.
+- Satu schedule dibuat per bus per tanggal dengan status `booked` dan `booking_id`.
+- Cek bentrok bus/crew dalam transaksi; jika gagal, seluruh booking rollback.
+- Schedule `booked` tidak bisa diubah/dihapus lewat `/schedules`.
+- `PUT /bookings/{id}` hanya customer/marketing/harga/DP/jam/tujuan/catatan; tanggal/bus/crew `prohibited` (422).
+- `DELETE /bookings/{id}` cancel seluruh booking, menghapus semua schedule-nya, dan menyimpan history booking `cancelled`.
+- Customer/harga/DP/marketing tidak diekspos di endpoint publik.
+
 ### Jadwal Publik & Pengaturan
 | Method | Path | Permission | Fungsi |
 | :--- | :--- | :--- | :--- |
@@ -364,19 +445,25 @@ Kendaraan tanpa record dianggap `ready` tapi `is_recorded=false`, supaya fronten
 15. Gallery hanya menampilkan lampiran yang terdaftar di DB (bukan scan file liar).
 16. Hanya superadmin yang boleh memberi role `superadmin` atau mengubah/menghapus akun superadmin. Role `superadmin` sendiri tidak bisa diubah/dihapus, dan minimal satu akun superadmin harus tetap ada.
 17. Admin hanya boleh melihat daftar role (`roles.view`), tidak boleh CRUD role/permission.
+18. Booking wajib punya customer (nama + telepon), marketing aktif, tanggal, minimal satu bus, dan total harga.
+19. DP boleh 0; `payment_status` dihitung dari DP terhadap total (`unpaid` / `dp_paid` / `paid`).
+20. Booking membuat schedule `booked` dan langsung mengunci schedule tersebut; edit/hapus schedule booking ditolak 422.
+21. Cancel booking membatalkan seluruh bus dan menghapus semua schedule terkait; booking tetap tersimpan sebagai history `cancelled`.
+22. Perubahan tanggal/bus/crew booking tidak diperbolehkan lewat PUT; harus cancel lalu buat booking baru.
 
 ## 7. Struktur Folder
 
 ```
-app/Models/               User, VehicleType, Vehicle, Crew, Schedule, Attachment, PublicScheduleSetting, CompanySetting
+app/Models/               User, VehicleType, Vehicle, Crew, Schedule, Attachment, PublicScheduleSetting, CompanySetting, Booking, BookingVehicle
 app/Http/Controllers/Api/V1/
                           AuthController, VehicleTypeController, VehicleController,
                           CrewController, ScheduleController, PublicScheduleController, UserController, RoleController,
-                          AttachmentController, MediaController, CompanySettingController
-database/migrations/      vehicle_types, vehicles, crews, schedules, attachments, public_schedule_settings, company_settings, permission tables
+                          AttachmentController, MediaController, CompanySettingController, BookingController
+database/migrations/      vehicle_types, vehicles, crews, schedules, attachments, public_schedule_settings, company_settings,
+                          bookings, booking_vehicles, permission tables
 database/seeders/         RolePermissionSeeder, SuperadminSeeder
 routes/api.php
-tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSchedule, PublicVehicle, Attachment, Media, UserRole, CompanySetting
+tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSchedule, PublicVehicle, Attachment, Media, UserRole, CompanySetting, Booking
 ```
 
 ## 8. Rencana Test
@@ -396,6 +483,7 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Lampiran: upload thumbnail & dokumen (fake Storage), thumbnail baru menggantikan lama, file non-image ditolak untuk thumbnail, PDF diterima untuk dokumen, hapus attachment menghapus file, crew read-only 403.
 - Gallery: list + search `q` & filter category, replace file (file lama hilang), edit label/expires_at, hapus, signed URL dokumen bisa diakses tanpa token dan expired setelah 30 menit.
 - User & role: CRUD, assign role, role dipakai tidak bisa dihapus, tidak bisa hapus diri sendiri.
+- Booking: create single/multi bus, customer/marketing wajib, driver/kondektur opsional, DP 0/parsial/penuh, konflik bus/crew rollback, update field terkunci, cancel seluruh booking, schedule lock, public schedule hanya thumbnail + crew toggle, crew 403.
 
 ## 9. Milestone
 
@@ -405,6 +493,7 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 | M2 | CRUD tipe kendaraan + kendaraan + crew + upload lampiran + gallery media | CRUD, validasi, upload & gallery test hijau |
 | M3 | Jadwal single/range + daily view + aturan konflik | Test jadwal hijau |
 | M4 | Seeder, `storage:link`, README endpoint, Pint, full test run | `php artisan test` hijau |
+| M5 | Booking multi-bus, customer/marketing, harga/DP, schedule lock + public photo | Test booking & lock hijau |
 
 ## 10. Asumsi (perlu dikoreksi kalau salah)
 
@@ -417,6 +506,9 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Thumbnail kendaraan maksimal 1; dokumen bebas jumlahnya. Crew hanya dokumen (foto SIM), tanpa foto profil.
 - Gallery berbasis tabel `attachments` (bukan scan disk seperti LandingPage), jadi file di luar DB tidak muncul.
 - Thumbnail disajikan publik; dokumen lewat signed URL 30 menit. Belum ada virus scan/watermark.
+- Booking memakai customer inline (belum ada master customer), satu marketing per booking, dan satu driver + satu kondektur opsional per bus.
+- Booking mengunci schedule segera saat dibuat; cancel = seluruh booking. Belum ada reschedule/partial cancel.
+- Harga/DP integer rupiah; belum ada payment gateway/riwayat pembayaran.
 
 ## 11. Status Implementasi
 
@@ -427,8 +519,10 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Jadwal publik (`GET /public/schedules`) + toggle `show_crew` (`GET/PUT /settings/public-schedule`): selesai.
 - Kendaraan publik (`GET /public/vehicles`): selesai.
 - Profil perusahaan (`GET/PUT /settings/company`, `POST/DELETE /settings/company/logo`, `GET /public/company`): selesai.
+- Booking (`GET/POST /bookings`, `GET/PUT/DELETE /bookings/{id}`), schedule lock, customer inline, marketing wajib, multi-bus, harga/DP: selesai.
 - Seeder role + superadmin (password production wajib diisi): selesai.
-- Test: `php artisan test` → 79 passed.
+- Test: `php artisan test` → 97 passed.
+- Full reset production (sisakan akun admin/crew + role/permission + settings): belum dijalankan; menunggu backup dan konfirmasi email admin.
 - Deviasi/penyesuaian saat implementasi:
   - Admin diberi `roles.view` agar bisa memilih role saat membuat user; CRUD role tetap hanya superadmin.
   - Hanya superadmin yang boleh memberi role `superadmin` atau mengubah/menghapus akun superadmin.

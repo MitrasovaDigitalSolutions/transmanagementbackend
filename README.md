@@ -1,8 +1,8 @@
 # TransManagement
 
-Backend API manajemen armada: kendaraan, tipe kendaraan, crew (driver/kondektur), jadwal harian, role & permission, serta gallery media.
+Backend API manajemen armada: kendaraan, tipe kendaraan, crew (driver/kondektur), jadwal harian, booking multi-bus, role & permission, serta gallery media.
 
-Dokumen: [plan.md](plan.md) (backend), [frontend-plan.md](frontend-plan.md) (handover frontend), [DEPLOY.md](DEPLOY.md) (production).
+Dokumen: [plan.md](plan.md) (backend), [frontend-plan.md](frontend-plan.md) (handover frontend), [frontend-booking-plan.md](frontend-booking-plan.md) (delta booking untuk frontend), [DEPLOY.md](DEPLOY.md) (production).
 
 Stack: **Laravel 12 API-only**, Sanctum, spatie/laravel-permission, PHPUnit, Pint. SQLite untuk lokal/test, PostgreSQL untuk production.
 
@@ -66,6 +66,7 @@ Base URL: `/api/v1`. Kirim header `Authorization: Bearer <token>` untuk endpoint
 | Lampiran | `POST /vehicles/{id}/attachments`, `POST /crews/{id}/attachments` |
 | Crew | `GET/POST /crews`, `GET/PUT/DELETE /crews/{id}` |
 | Jadwal | `GET /schedules`, `GET /schedules/daily?date=YYYY-MM-DD`, `POST /schedules`, `GET/PUT/DELETE /schedules/{id}` |
+| Booking | `GET/POST /bookings`, `GET/PUT/DELETE /bookings/{id}` |
 | Jadwal publik | `GET /public/schedules` (publik, throttle 60/menit) |
 | Kendaraan publik | `GET /public/vehicles` (publik, throttle 60/menit) |
 | Pengaturan | `GET/PUT /settings/public-schedule` (tampilkan/sembunyikan crew di jadwal publik) |
@@ -104,7 +105,7 @@ Lihat [DEPLOY.md](DEPLOY.md). Ringkas: image `ghcr.io/mitrasovadigitalsolutions/
 | Role | Akses |
 | :--- | :--- |
 | superadmin | Semua, termasuk role & permission |
-| admin | Operasional (kendaraan, tipe, crew, jadwal), user, lihat role, media |
+| admin | Operasional (kendaraan, tipe, crew, jadwal, booking), user, lihat role, media |
 | crew | Read-only `vehicles.view` + `schedules.view` |
 
 Hanya superadmin yang bisa memberi role `superadmin` atau mengubah/menghapus akun superadmin. Role `superadmin` tidak bisa diubah/dihapus, dan minimal satu akun superadmin harus tetap ada.
@@ -119,6 +120,18 @@ Hanya superadmin yang bisa memberi role `superadmin` atau mengubah/menghapus aku
 - Status jadwal: `ready`, `in_use`, `maintenance`, `off`.
 - `GET /schedules/daily` mengembalikan semua kendaraan; yang belum punya record berstatus `ready` dengan `is_recorded=false`.
 - `GET /public/schedules` hanya menampilkan record jadwal yang sudah ada (tanpa kendaraan kosong), default hari ini (Asia/Jakarta), filter `date` atau `from`+`to`. Driver/kondektur hanya dikirim jika toggle `show_crew` aktif; data sensitif crew (NIK, SIM, telepon, alamat, catatan) tidak pernah diekspos.
+
+## Booking
+
+- Satu booking punya customer inline, satu marketing (crew aktif tipe apa pun), banyak bus, satu total harga, dan satu DP.
+- Tiap bus punya driver dan kondektur **opsional**; kondektur memakai tipe crew yang sudah ada.
+- `POST /bookings` membuat satu schedule per bus per tanggal dengan status `booked`; semua dicek dalam satu transaksi.
+- Jika bus/crew bentrok, seluruh booking rollback (tidak ada partial).
+- Schedule `booked` tidak bisa diubah/dihapus lewat `/schedules`; cancel lewat `DELETE /bookings/{id}`.
+- `PUT /bookings/{id}` hanya untuk customer/marketing/harga/DP/jam/tujuan/catatan; tanggal, bus, dan crew terkunci.
+- DP boleh 0. `payment_status`: `unpaid` (DP 0), `dp_paid`, atau `paid`.
+- Customer, harga, DP, dan marketing tidak pernah dikirim ke endpoint publik.
+- Kontrak frontend: [frontend-booking-plan.md](frontend-booking-plan.md).
 
 ## Media
 

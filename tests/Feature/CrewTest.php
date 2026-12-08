@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Booking;
 use App\Models\Crew;
 use App\Models\Schedule;
 use App\Models\User;
@@ -159,6 +160,60 @@ class CrewTest extends TestCase
         $this->actingAsCrew();
 
         $this->getJson('/api/v1/crews')->assertForbidden();
+    }
+
+    public function test_crew_used_in_booking_cannot_be_deleted(): void
+    {
+        $this->actingAsAdmin();
+
+        $type = VehicleType::firstOrCreate(['name' => 'Bus']);
+        $vehicle = Vehicle::create([
+            'vehicle_type_id' => $type->id,
+            'code' => 'B-01',
+            'name' => 'Bus Satu',
+            'plate_number' => 'B 1234 XY',
+            'seat_capacity' => 40,
+        ]);
+
+        $driver = Crew::create([
+            'name' => 'Budi Booking',
+            'type' => 'driver',
+            'sim_number' => 'SIM-002',
+            'sim_type' => 'B1',
+            'sim_expires_at' => now()->addYear()->toDateString(),
+        ]);
+
+        $marketing = Crew::create([
+            'name' => 'Siti Marketing',
+            'type' => 'kondektur',
+        ]);
+
+        $booking = Booking::create([
+            'customer_name' => 'Rina',
+            'customer_phone' => '081211112222',
+            'marketing_id' => $marketing->id,
+            'start_date' => now()->addDays(10)->toDateString(),
+            'end_date' => now()->addDays(10)->toDateString(),
+            'total_price' => 5000000,
+            'dp_amount' => 0,
+            'status' => 'confirmed',
+        ]);
+
+        $booking->vehicles()->create([
+            'vehicle_id' => $vehicle->id,
+            'driver_id' => $driver->id,
+        ]);
+
+        $this->deleteJson("/api/v1/crews/{$driver->id}")
+            ->assertStatus(422)
+            ->assertJsonPath('success', false);
+
+        $this->deleteJson("/api/v1/crews/{$marketing->id}")
+            ->assertStatus(422)
+            ->assertJsonPath('success', false);
+
+        $this->assertDatabaseHas('crews', ['id' => $driver->id]);
+        $this->assertDatabaseHas('crews', ['id' => $marketing->id]);
     }
 
     private function actingAsAdmin(): void

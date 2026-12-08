@@ -20,7 +20,7 @@ class ScheduleController extends Controller
     {
         $validated = $request->validate([
             'vehicle_id' => ['nullable', 'integer', 'exists:vehicles,id'],
-            'status' => ['nullable', Rule::in(['ready', 'in_use', 'maintenance', 'off'])],
+            'status' => ['nullable', Rule::in(['ready', 'in_use', 'maintenance', 'off', 'booked'])],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date'],
         ]);
@@ -28,7 +28,7 @@ class ScheduleController extends Controller
         $perPage = max(1, min((int) $request->input('per_page', 20), 100));
 
         $schedules = Schedule::query()
-            ->with(['vehicle.vehicleType', 'driver', 'kondektur'])
+            ->with(['vehicle.vehicleType', 'driver', 'kondektur', 'booking:id,status,start_date,end_date'])
             ->when($validated['vehicle_id'] ?? null, fn ($query, $vehicleId) => $query->where('vehicle_id', $vehicleId))
             ->when($validated['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->when($validated['from'] ?? null, fn ($query, $from) => $query->whereDate('schedule_date', '>=', $from))
@@ -133,6 +133,17 @@ class ScheduleController extends Controller
             $saved = [];
 
             foreach ($dates as $date) {
+                $existing = Schedule::query()
+                    ->where('vehicle_id', $vehicleId)
+                    ->whereDate('schedule_date', $date)
+                    ->first();
+
+                if ($existing && $existing->booking_id !== null) {
+                    throw ValidationException::withMessages([
+                        'schedule_date' => "Jadwal tanggal {$date} sudah terikat booking. Batalkan booking terlebih dahulu.",
+                    ]);
+                }
+
                 $crewIds = array_values(array_filter([$driverId, $kondekturId], fn ($id) => $id !== null));
 
                 if ($crewIds) {
@@ -171,7 +182,7 @@ class ScheduleController extends Controller
 
     public function show(Schedule $schedule): JsonResponse
     {
-        $schedule->load(['vehicle.vehicleType', 'driver', 'kondektur']);
+        $schedule->load(['vehicle.vehicleType', 'driver', 'kondektur', 'booking:id,status,start_date,end_date']);
 
         return response()->json([
             'success' => true,
@@ -181,6 +192,13 @@ class ScheduleController extends Controller
 
     public function update(Request $request, Schedule $schedule): JsonResponse
     {
+        if ($schedule->booking_id !== null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Jadwal sudah terikat booking. Batalkan booking terlebih dahulu.',
+            ], 422);
+        }
+
         $validated = $request->validate([
             'vehicle_id' => ['sometimes', 'required', 'integer', 'exists:vehicles,id'],
             'schedule_date' => ['sometimes', 'required', 'date'],
@@ -248,6 +266,13 @@ class ScheduleController extends Controller
 
     public function destroy(Schedule $schedule): JsonResponse
     {
+        if ($schedule->booking_id !== null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Jadwal sudah terikat booking. Batalkan booking terlebih dahulu.',
+            ], 422);
+        }
+
         $schedule->delete();
 
         return response()->json([

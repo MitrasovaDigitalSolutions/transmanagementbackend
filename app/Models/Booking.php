@@ -1,0 +1,80 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Booking extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'customer_name',
+        'customer_phone',
+        'customer_email',
+        'customer_address',
+        'marketing_id',
+        'start_date',
+        'end_date',
+        'departure_time',
+        'destination',
+        'total_price',
+        'dp_amount',
+        'status',
+        'notes',
+        'created_by',
+    ];
+
+    protected $appends = ['remaining_amount', 'payment_status'];
+
+    protected function casts(): array
+    {
+        return [
+            'start_date' => 'date',
+            'end_date' => 'date',
+            'total_price' => 'integer',
+            'dp_amount' => 'integer',
+        ];
+    }
+
+    public function marketing(): BelongsTo
+    {
+        return $this->belongsTo(Crew::class, 'marketing_id');
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function vehicles(): HasMany
+    {
+        return $this->hasMany(BookingVehicle::class);
+    }
+
+    public function schedules(): HasMany
+    {
+        return $this->hasMany(Schedule::class);
+    }
+
+    public function getRemainingAmountAttribute(): int
+    {
+        return max((int) $this->total_price - (int) $this->dp_amount, 0);
+    }
+
+    public function getPaymentStatusAttribute(): string
+    {
+        if ((int) $this->dp_amount <= 0) {
+            return 'unpaid';
+        }
+
+        if ((int) $this->dp_amount >= (int) $this->total_price) {
+            return 'paid';
+        }
+
+        return 'dp_paid';
+    }
+}

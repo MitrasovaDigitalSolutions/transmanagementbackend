@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Booking;
+use App\Models\BookingVehicle;
 use App\Models\Crew;
 use App\Models\Schedule;
 use Illuminate\Http\JsonResponse;
@@ -137,10 +139,16 @@ class CrewController extends Controller
             ->orWhere('kondektur_id', $crew->id)
             ->exists();
 
-        if ($used) {
+        $usedInBooking = BookingVehicle::query()
+            ->where('driver_id', $crew->id)
+            ->orWhere('kondektur_id', $crew->id)
+            ->exists()
+            || Booking::query()->where('marketing_id', $crew->id)->exists();
+
+        if ($used || $usedInBooking) {
             return response()->json([
                 'success' => false,
-                'message' => 'Crew tidak bisa dihapus karena masih dipakai di jadwal.',
+                'message' => 'Crew tidak bisa dihapus karena masih dipakai di jadwal atau booking.',
             ], 422);
         }
 

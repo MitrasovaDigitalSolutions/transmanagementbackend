@@ -2,6 +2,8 @@
 
 Dokumen ini untuk frontend engineer yang mengerjakan UI TransManagement. Backend sudah live dan stabil; fokus dokumen ini adalah kontrak API, struktur layar, aturan UX, dan urutan pengerjaan.
 
+> **Perubahan booking:** backend booking (`/bookings`) sudah tersedia. Dokumen ini belum memuat detail booking; baca delta plan [frontend-booking-plan.md](frontend-booking-plan.md) untuk form customer/marketing, multi-bus, harga/DP, lock schedule, dan cancel booking.
+
 - Repository backend: https://github.com/MitrasovaDigitalSolutions/transmanagementbackend
 - Backend plan: [plan.md](plan.md)
 - Deploy/ops: [DEPLOY.md](DEPLOY.md)
@@ -112,6 +114,7 @@ API_URL=http://43.157.197.42:8090/api/v1
 | `crews.*` | ✅ | ✅ | ❌ |
 | `schedules.view` | ✅ | ✅ | ✅ |
 | `schedules.create/update/delete` | ✅ | ✅ | ❌ |
+| `bookings.*` | ✅ | ✅ | ❌ |
 | `users.*` | ✅ | ✅ | ❌ |
 | `roles.view` | ✅ | ✅ | ❌ |
 | `roles.create/update/delete` | ✅ | ❌ | ❌ |
@@ -600,7 +603,12 @@ Catatan: `path` internal attachment tidak perlu dipakai di UI; gunakan `url`.
 | POST | `/schedules` | `schedules.create` | Single/range |
 | GET | `/schedules/{id}` | `schedules.view` | Detail |
 | PUT | `/schedules/{id}` | `schedules.update` | Update parsial |
-| DELETE | `/schedules/{id}` | `schedules.delete` | Hapus |
+| DELETE | `/schedules/{id}` | `schedules.delete` | Hapus; 422 jika terikat booking |
+| GET | `/bookings` | `bookings.view` | List booking; filter `status,from,to,q,vehicle_id,marketing_id,per_page` |
+| POST | `/bookings` | `bookings.create` | Buat booking header + multi-bus + schedule |
+| GET | `/bookings/{id}` | `bookings.view` | Detail booking + bus + schedule |
+| PUT | `/bookings/{id}` | `bookings.update` | Edit header; bus/tanggal/crew terkunci |
+| DELETE | `/bookings/{id}` | `bookings.delete` | Cancel seluruh booking |
 | GET | `/public/schedules` | publik | Jadwal publik; filter `date` atau `from`+`to`, `per_page` |
 | GET | `/public/vehicles` | publik | Kendaraan aktif; urut `code`, tanpa pagination |
 | GET | `/public/company` | publik | Nama + logo perusahaan untuk landing page |

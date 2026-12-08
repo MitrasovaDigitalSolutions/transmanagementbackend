@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Booking;
 use App\Models\Crew;
 use App\Models\PublicScheduleSetting;
 use App\Models\Schedule;
@@ -220,6 +221,60 @@ class PublicScheduleTest extends TestCase
     {
         $this->getJson('/api/v1/settings/public-schedule')->assertUnauthorized();
         $this->putJson('/api/v1/settings/public-schedule', ['show_crew' => true])->assertUnauthorized();
+    }
+
+    public function test_booked_schedule_exposes_vehicle_thumbnail_but_hides_booking_data(): void
+    {
+        PublicScheduleSetting::current()->update(['show_crew' => true]);
+
+        $vehicle = $this->makeVehicle('B-01');
+        $driver = $this->makeCrew('driver');
+        $kondektur = $this->makeCrew('kondektur');
+        $marketing = $this->makeCrew('kondektur');
+
+        $booking = Booking::create([
+            'customer_name' => 'Rina Rahasia',
+            'customer_phone' => '081299990000',
+            'marketing_id' => $marketing->id,
+            'start_date' => '2026-12-01',
+            'end_date' => '2026-12-01',
+            'total_price' => 5000000,
+            'dp_amount' => 1000000,
+            'status' => 'confirmed',
+        ]);
+
+        $bookingVehicle = $booking->vehicles()->create([
+            'vehicle_id' => $vehicle->id,
+            'driver_id' => $driver->id,
+            'kondektur_id' => $kondektur->id,
+        ]);
+
+        Schedule::create([
+            'vehicle_id' => $vehicle->id,
+            'booking_id' => $booking->id,
+            'booking_vehicle_id' => $bookingVehicle->id,
+            'schedule_date' => '2026-12-01',
+            'status' => 'booked',
+            'departure_time' => '08:00',
+            'destination' => 'Bandung',
+            'driver_id' => $driver->id,
+            'kondektur_id' => $kondektur->id,
+        ]);
+
+        $response = $this->getJson('/api/v1/public/schedules')->assertOk();
+
+        $response->assertJsonPath('data.0.status', 'booked')
+            ->assertJsonPath('data.0.vehicle.thumbnail_url', null)
+            ->assertJsonPath('data.0.driver.id', $driver->id)
+            ->assertJsonPath('data.0.kondektur.id', $kondektur->id);
+
+        $this->assertArrayHasKey('thumbnail_url', $response->json('data.0.vehicle'));
+
+        $content = $response->getContent();
+        $this->assertStringNotContainsString('Rina Rahasia', $content);
+        $this->assertStringNotContainsString('081299990000', $content);
+        $this->assertStringNotContainsString('5000000', $content);
+        $this->assertStringNotContainsString('marketing', $content);
     }
 
     private function actingAsAdmin(): void

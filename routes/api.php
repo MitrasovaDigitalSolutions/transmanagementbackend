@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AttachmentController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\BookingController;
 use App\Http\Controllers\Api\V1\CompanySettingController;
 use App\Http\Controllers\Api\V1\CrewController;
 use App\Http\Controllers\Api\V1\MediaController;
@@ -77,6 +78,14 @@ Route::prefix('v1')->group(function () {
             Route::get('{schedule}', [ScheduleController::class, 'show'])->middleware('permission:schedules.view');
             Route::put('{schedule}', [ScheduleController::class, 'update'])->middleware('permission:schedules.update');
             Route::delete('{schedule}', [ScheduleController::class, 'destroy'])->middleware('permission:schedules.delete');
+        });
+
+        Route::prefix('bookings')->group(function () {
+            Route::get('/', [BookingController::class, 'index'])->middleware('permission:bookings.view');
+            Route::post('/', [BookingController::class, 'store'])->middleware('permission:bookings.create');
+            Route::get('{booking}', [BookingController::class, 'show'])->middleware('permission:bookings.view');
+            Route::put('{booking}', [BookingController::class, 'update'])->middleware('permission:bookings.update');
+            Route::delete('{booking}', [BookingController::class, 'destroy'])->middleware('permission:bookings.delete');
         });
 
         Route::prefix('users')->group(function () {

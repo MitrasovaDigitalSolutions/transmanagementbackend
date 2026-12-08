@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\BookingVehicle;
 use App\Models\Vehicle;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -110,6 +111,13 @@ class VehicleController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Kendaraan sudah dipakai di jadwal.',
+            ], 422);
+        }
+
+        if (BookingVehicle::query()->where('vehicle_id', $vehicle->id)->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kendaraan sudah dipakai di booking.',
             ], 422);
         }
 
