@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\BookingVehicle;
 use App\Models\Crew;
+use App\Models\Facility;
 use App\Models\Schedule;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
@@ -31,7 +32,7 @@ class BookingController extends Controller
         $perPage = max(1, min((int) $request->input('per_page', 20), 100));
 
         $bookings = Booking::query()
-            ->with(['marketing', 'vehicles.vehicle', 'vehicles.driver', 'vehicles.kondektur', 'schedules'])
+            ->with(['marketing', 'vehicles.vehicle', 'vehicles.driver', 'vehicles.kondektur', 'schedules', 'facilities'])
             ->when($validated['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->when($validated['from'] ?? null, fn ($query, $from) => $query->whereDate('start_date', '>=', $from))
             ->when($validated['to'] ?? null, fn ($query, $to) => $query->whereDate('end_date', '<=', $to))
@@ -74,6 +75,7 @@ class BookingController extends Controller
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'departure_time' => ['nullable', 'date_format:H:i'],
             'destination' => ['nullable', 'string', 'max:150'],
+            'pickup_point' => ['nullable', 'string', 'max:150'],
             'passenger_count' => ['nullable', 'integer', 'min:1'],
             'total_price' => ['required', 'integer', 'min:0'],
             'dp_amount' => ['nullable', 'integer', 'min:0', 'lte:total_price'],
@@ -82,6 +84,8 @@ class BookingController extends Controller
             'vehicles.*.vehicle_id' => ['required', 'integer', 'distinct', Rule::exists('vehicles', 'id')->where('status', 'active')],
             'vehicles.*.driver_id' => ['nullable', 'integer', 'exists:crews,id'],
             'vehicles.*.kondektur_id' => ['nullable', 'integer', 'exists:crews,id'],
+            'facility_ids' => ['nullable', 'array'],
+            'facility_ids.*' => ['integer', 'distinct', Rule::exists('facilities', 'id')->where('is_active', true)],
         ]);
 
         $this->validateVehicles($validated['vehicles']);
@@ -100,6 +104,7 @@ class BookingController extends Controller
                 'end_date' => $end->toDateString(),
                 'departure_time' => $validated['departure_time'] ?? null,
                 'destination' => $validated['destination'] ?? null,
+                'pickup_point' => $validated['pickup_point'] ?? null,
                 'passenger_count' => $validated['passenger_count'] ?? null,
                 'total_price' => $validated['total_price'],
                 'dp_amount' => $validated['dp_amount'] ?? 0,
@@ -107,6 +112,8 @@ class BookingController extends Controller
                 'notes' => $validated['notes'] ?? null,
                 'created_by' => $request->user()->id,
             ]);
+
+            $booking->facilities()->sync($validated['facility_ids'] ?? []);
 
             $crewByDate = [];
 
@@ -221,6 +228,7 @@ class BookingController extends Controller
             'end_date' => ['sometimes', 'required', 'date'],
             'departure_time' => ['sometimes', 'nullable', 'date_format:H:i'],
             'destination' => ['sometimes', 'nullable', 'string', 'max:150'],
+            'pickup_point' => ['sometimes', 'nullable', 'string', 'max:150'],
             'passenger_count' => ['sometimes', 'nullable', 'integer', 'min:1'],
             'total_price' => ['sometimes', 'required', 'integer', 'min:0'],
             'dp_amount' => ['sometimes', 'nullable', 'integer', 'min:0'],
@@ -229,6 +237,8 @@ class BookingController extends Controller
             'vehicles.*.vehicle_id' => ['required', 'integer', 'distinct', Rule::exists('vehicles', 'id')->where('status', 'active')],
             'vehicles.*.driver_id' => ['nullable', 'integer', 'exists:crews,id'],
             'vehicles.*.kondektur_id' => ['nullable', 'integer', 'exists:crews,id'],
+            'facility_ids' => ['nullable', 'array'],
+            'facility_ids.*' => ['integer', 'distinct', Rule::exists('facilities', 'id')->where('is_active', true)],
         ]);
 
         $start = Carbon::parse($validated['start_date'] ?? $booking->start_date);
@@ -297,8 +307,12 @@ class BookingController extends Controller
         $notes = array_key_exists('notes', $validated) ? $validated['notes'] : $booking->notes;
 
         DB::transaction(function () use ($booking, $validated, $start, $end, $dpAmount, $effectiveVehicles, $rebuild, $departureTime, $destination, $notes) {
+            if (array_key_exists('facility_ids', $validated)) {
+                $booking->facilities()->sync($validated['facility_ids'] ?? []);
+            }
+
             $data = $validated;
-            unset($data['vehicles']);
+            unset($data['vehicles'], $data['facility_ids']);
             $data['start_date'] = $start->toDateString();
             $data['end_date'] = $end->toDateString();
 
@@ -484,7 +498,7 @@ class BookingController extends Controller
 
     private function format(Booking $booking): array
     {
-        $booking->load(['marketing', 'vehicles.vehicle.thumbnail', 'vehicles.driver', 'vehicles.kondektur', 'schedules']);
+        $booking->load(['marketing', 'vehicles.vehicle.thumbnail', 'vehicles.driver', 'vehicles.kondektur', 'schedules', 'facilities']);
 
         return [
             'id' => $booking->id,
@@ -500,6 +514,7 @@ class BookingController extends Controller
             'end_date' => $booking->end_date?->format('Y-m-d'),
             'departure_time' => $booking->departure_time ? Carbon::parse($booking->departure_time)->format('H:i') : null,
             'destination' => $booking->destination,
+            'pickup_point' => $booking->pickup_point,
             'passenger_count' => $booking->passenger_count,
             'total_price' => $booking->total_price,
             'dp_amount' => $booking->dp_amount,
@@ -525,6 +540,11 @@ class BookingController extends Controller
                     'name' => $bookingVehicle->kondektur->name,
                 ] : null,
             ])->values(),
+            'facilities' => $booking->facilities->sortBy('name')->values()
+                ->map(fn (Facility $facility) => [
+                    'id' => $facility->id,
+                    'name' => $facility->name,
+                ])->values(),
             'schedules' => $booking->schedules->map(fn (Schedule $schedule) => [
                 'id' => $schedule->id,
                 'schedule_date' => $schedule->schedule_date?->format('Y-m-d'),

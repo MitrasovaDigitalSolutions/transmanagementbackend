@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BookingController;
 use App\Http\Controllers\Api\V1\CompanySettingController;
 use App\Http\Controllers\Api\V1\CrewController;
+use App\Http\Controllers\Api\V1\FacilityController;
 use App\Http\Controllers\Api\V1\MediaController;
 use App\Http\Controllers\Api\V1\PublicScheduleController;
 use App\Http\Controllers\Api\V1\PublicVehicleController;
@@ -86,6 +87,14 @@ Route::prefix('v1')->group(function () {
             Route::get('{booking}', [BookingController::class, 'show'])->middleware('permission:bookings.view');
             Route::put('{booking}', [BookingController::class, 'update'])->middleware('permission:bookings.update');
             Route::delete('{booking}', [BookingController::class, 'destroy'])->middleware('permission:bookings.delete');
+        });
+
+        Route::prefix('facilities')->group(function () {
+            Route::get('/', [FacilityController::class, 'index'])->middleware('permission:facilities.view');
+            Route::post('/', [FacilityController::class, 'store'])->middleware('permission:facilities.create');
+            Route::get('{facility}', [FacilityController::class, 'show'])->middleware('permission:facilities.view');
+            Route::put('{facility}', [FacilityController::class, 'update'])->middleware('permission:facilities.update');
+            Route::delete('{facility}', [FacilityController::class, 'destroy'])->middleware('permission:facilities.delete');
         });
 
         Route::prefix('users')->group(function () {

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Booking;
 use App\Models\Crew;
+use App\Models\Facility;
 use App\Models\Schedule;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -697,6 +698,138 @@ class BookingTest extends TestCase
         $this->putJson("/api/v1/bookings/{$booking->id}", ['passenger_count' => 0])
             ->assertStatus(422)
             ->assertJsonValidationErrors('passenger_count');
+    }
+
+    public function test_booking_stores_and_updates_pickup_point(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('kondektur');
+
+        $this->postJson('/api/v1/bookings', $this->payload([
+            'marketing_id' => $marketing->id,
+            'pickup_point' => 'Terminal Kampung Rambutan',
+            'vehicles' => [['vehicle_id' => $vehicle->id]],
+        ]))->assertCreated()
+            ->assertJsonPath('data.pickup_point', 'Terminal Kampung Rambutan');
+
+        $booking = Booking::latest('id')->firstOrFail();
+
+        $this->putJson("/api/v1/bookings/{$booking->id}", [
+            'pickup_point' => 'Pool Karanganyar',
+        ])->assertOk()
+            ->assertJsonPath('data.pickup_point', 'Pool Karanganyar');
+
+        $this->assertDatabaseHas('bookings', [
+            'id' => $booking->id,
+            'pickup_point' => 'Pool Karanganyar',
+        ]);
+    }
+
+    public function test_create_booking_with_facilities(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('kondektur');
+        $bantal = Facility::create(['name' => 'Bantal']);
+        $selimut = Facility::create(['name' => 'Selimut']);
+
+        $response = $this->postJson('/api/v1/bookings', $this->payload([
+            'marketing_id' => $marketing->id,
+            'vehicles' => [['vehicle_id' => $vehicle->id]],
+            'facility_ids' => [$selimut->id, $bantal->id],
+        ]));
+
+        $response->assertCreated()
+            ->assertJsonCount(2, 'data.facilities')
+            ->assertJsonPath('data.facilities.0.name', 'Bantal')
+            ->assertJsonPath('data.facilities.1.name', 'Selimut');
+
+        $bookingId = $response->json('data.id');
+
+        $this->assertDatabaseHas('booking_facilities', ['booking_id' => $bookingId, 'facility_id' => $bantal->id]);
+        $this->assertDatabaseHas('booking_facilities', ['booking_id' => $bookingId, 'facility_id' => $selimut->id]);
+    }
+
+    public function test_update_booking_syncs_facilities(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('kondektur');
+        $bantal = Facility::create(['name' => 'Bantal']);
+        $selimut = Facility::create(['name' => 'Selimut']);
+
+        $bookingId = $this->postJson('/api/v1/bookings', $this->payload([
+            'marketing_id' => $marketing->id,
+            'vehicles' => [['vehicle_id' => $vehicle->id]],
+            'facility_ids' => [$bantal->id],
+        ]))->json('data.id');
+
+        $this->putJson("/api/v1/bookings/{$bookingId}", ['facility_ids' => [$selimut->id]])
+            ->assertOk()
+            ->assertJsonCount(1, 'data.facilities')
+            ->assertJsonPath('data.facilities.0.name', 'Selimut');
+
+        $this->assertDatabaseMissing('booking_facilities', ['booking_id' => $bookingId, 'facility_id' => $bantal->id]);
+        $this->assertDatabaseHas('booking_facilities', ['booking_id' => $bookingId, 'facility_id' => $selimut->id]);
+    }
+
+    public function test_update_without_facility_ids_preserves_facilities(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('kondektur');
+        $bantal = Facility::create(['name' => 'Bantal']);
+
+        $bookingId = $this->postJson('/api/v1/bookings', $this->payload([
+            'marketing_id' => $marketing->id,
+            'vehicles' => [['vehicle_id' => $vehicle->id]],
+            'facility_ids' => [$bantal->id],
+        ]))->json('data.id');
+
+        $this->putJson("/api/v1/bookings/{$bookingId}", ['notes' => 'Catatan baru'])
+            ->assertOk()
+            ->assertJsonCount(1, 'data.facilities')
+            ->assertJsonPath('data.facilities.0.name', 'Bantal');
+
+        $this->assertDatabaseHas('booking_facilities', ['booking_id' => $bookingId, 'facility_id' => $bantal->id]);
+    }
+
+    public function test_invalid_or_inactive_facility_is_rejected(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('kondektur');
+        $inactive = Facility::create(['name' => 'Dispenser', 'is_active' => false]);
+
+        $this->postJson('/api/v1/bookings', $this->payload([
+            'marketing_id' => $marketing->id,
+            'vehicles' => [['vehicle_id' => $vehicle->id]],
+            'facility_ids' => [$inactive->id],
+        ]))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('facility_ids.0');
+
+        $this->postJson('/api/v1/bookings', $this->payload([
+            'marketing_id' => $marketing->id,
+            'vehicles' => [['vehicle_id' => $vehicle->id]],
+            'facility_ids' => [999],
+        ]))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('facility_ids.0');
+
+        $booking = $this->createBooking($marketing, $vehicle);
+
+        $this->putJson("/api/v1/bookings/{$booking->id}", ['facility_ids' => [$inactive->id]])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('facility_ids.0');
+
+        $this->assertDatabaseCount('bookings', 1);
     }
 
     private function createBooking(Crew $marketing, Vehicle $vehicle, array $overrides = []): Booking

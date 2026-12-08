@@ -115,6 +115,7 @@ API_URL=http://43.157.197.42:8090/api/v1
 | `schedules.view` | ✅ | ✅ | ✅ |
 | `schedules.create/update/delete` | ✅ | ✅ | ❌ |
 | `bookings.*` | ✅ | ✅ | ❌ |
+| `facilities.*` | ✅ | ✅ | ❌ |
 | `users.*` | ✅ | ✅ | ❌ |
 | `roles.view` | ✅ | ✅ | ❌ |
 | `roles.create/update/delete` | ✅ | ❌ | ❌ |
@@ -142,6 +143,7 @@ Catatan:
 /crews                    List crew
 /crews/new                Form crew
 /crews/[id]               Detail + edit + dokumen SIM
+/facilities               Master fasilitas (Bantal, Selimut, Leg-Rest, Dispenser)
 /schedules                Kalender per kendaraan
 /schedules/daily          Fokus satu hari (semua kendaraan)
 /media                    Gallery media
@@ -447,6 +449,14 @@ Aturan:
 - Preview logo memakai `logo_url` (URL publik); fallback ke inisial/nama jika null.
 - Endpoint publik untuk landing page: `GET /public/company`, rate limit 60/menit, bentuk response sama.
 
+### 8.14 Fasilitas (admin/superadmin)
+
+- List fasilitas: `GET /facilities` mengembalikan semua fasilitas urut `name` (tanpa pagination). Filter `?active=1` untuk hanya yang aktif, `?active=0` untuk nonaktif.
+- Form create: `POST /facilities` body `{ name (wajib, maks. 50, unik), description? (maks. 255), is_active? (boolean, default true) }`.
+- Edit parsial: `PUT /facilities/{id}` (field yang tidak dikirim tidak berubah).
+- Hapus: `DELETE /facilities/{id}`; 422 jika fasilitas sudah dipakai booking. Nonaktifkan (`is_active=false`) sebagai alternatif agar tidak muncul di pilihan booking.
+- Fasilitas dipakai sebagai multi-select per booking, bukan per bus.
+
 ## 9. Kontrak API Ringkas
 
 ### Wrapper
@@ -528,6 +538,15 @@ interface Crew {
   updated_at: string;
 }
 
+interface Facility {
+  id: number;
+  name: string;
+  description: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 interface Schedule {
   id: number;
   vehicle_id: number;
@@ -605,10 +624,15 @@ Catatan: `path` internal attachment tidak perlu dipakai di UI; gunakan `url`.
 | PUT | `/schedules/{id}` | `schedules.update` | Update parsial |
 | DELETE | `/schedules/{id}` | `schedules.delete` | Hapus; 422 jika terikat booking |
 | GET | `/bookings` | `bookings.view` | List booking; filter `status,from,to,q,vehicle_id,marketing_id,per_page` |
-| POST | `/bookings` | `bookings.create` | Buat booking header (termasuk `passenger_count`) + multi-bus + schedule |
-| GET | `/bookings/{id}` | `bookings.view` | Detail booking (termasuk `passenger_count`) + bus + schedule |
-| PUT | `/bookings/{id}` | `bookings.update` | Edit header; bus/tanggal/crew terkunci |
+| POST | `/bookings` | `bookings.create` | Buat booking header (termasuk `passenger_count`, `facility_ids`) + multi-bus + schedule |
+| GET | `/bookings/{id}` | `bookings.view` | Detail booking (termasuk `passenger_count`, `facilities`) + bus + schedule |
+| PUT | `/bookings/{id}` | `bookings.update` | Edit header; `facility_ids` opsional, tanpa itu fasilitas tetap |
 | DELETE | `/bookings/{id}` | `bookings.delete` | Cancel seluruh booking |
+| GET | `/facilities` | `facilities.view` | Semua fasilitas urut nama; `?active=1` filter aktif |
+| POST | `/facilities` | `facilities.create` | Create fasilitas |
+| GET | `/facilities/{id}` | `facilities.view` | Detail fasilitas |
+| PUT | `/facilities/{id}` | `facilities.update` | Update parsial |
+| DELETE | `/facilities/{id}` | `facilities.delete` | 422 jika dipakai booking |
 | GET | `/public/schedules` | publik | Jadwal publik; filter `date` atau `from`+`to`, `per_page` |
 | GET | `/public/vehicles` | publik | Kendaraan aktif; urut `code`, tanpa pagination |
 | GET | `/public/company` | publik | Nama, logo, bank, alamat kantor untuk landing page |
@@ -698,6 +722,18 @@ Role:
 }
 ```
 
+Fasilitas:
+
+```json
+{
+  "name": "Bantal",
+  "description": "Bantal tambahan",
+  "is_active": true
+}
+```
+
+Booking menyertakan `facility_ids` (array id fasilitas aktif) dan response memuat `facilities: [{ id, name }]`; lihat [frontend-booking-plan.md](frontend-booking-plan.md).
+
 ## 10. Aturan & Quirk Backend
 
 1. **Satu kendaraan = satu jadwal per tanggal.** Belum ada multi-trip per hari.
@@ -706,6 +742,7 @@ Role:
 4. Deletion guard:
    - Tipe kendaraan dipakai kendaraan → 422.
    - Kendaraan/crew dipakai jadwal → 422.
+   - Fasilitas dipakai booking → 422.
    - Role dipakai user → 422.
    - User tidak bisa hapus diri sendiri; admin tidak bisa hapus superadmin; minimal satu superadmin.
 5. `PUT` dipakai untuk update parsial (bukan `PATCH`).

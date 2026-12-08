@@ -603,6 +603,9 @@
                                                             "null"
                                                         ]
                                                     },
+                                                    "pickup_point": {
+                                                        "type": "string"
+                                                    },
                                                     "passenger_count": {
                                                         "type": [
                                                             "integer",
@@ -718,6 +721,24 @@
                                                             ]
                                                         }
                                                     },
+                                                    "facilities": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "name": {
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "name"
+                                                            ]
+                                                        }
+                                                    },
                                                     "schedules": {
                                                         "type": "array",
                                                         "items": {
@@ -752,6 +773,7 @@
                                                     "end_date",
                                                     "departure_time",
                                                     "destination",
+                                                    "pickup_point",
                                                     "passenger_count",
                                                     "total_price",
                                                     "dp_amount",
@@ -760,6 +782,7 @@
                                                     "status",
                                                     "notes",
                                                     "vehicles",
+                                                    "facilities",
                                                     "schedules"
                                                 ]
                                             }
@@ -863,6 +886,13 @@
                                         ],
                                         "maxLength": 150
                                     },
+                                    "pickup_point": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 150
+                                    },
                                     "passenger_count": {
                                         "type": [
                                             "integer",
@@ -913,6 +943,16 @@
                                             ]
                                         },
                                         "minItems": 1,
+                                        "uniqueItems": true
+                                    },
+                                    "facility_ids": {
+                                        "type": [
+                                            "array",
+                                            "null"
+                                        ],
+                                        "items": {
+                                            "type": "integer"
+                                        },
                                         "uniqueItems": true
                                     }
                                 },
@@ -1003,6 +1043,9 @@
                                                         "string",
                                                         "null"
                                                     ]
+                                                },
+                                                "pickup_point": {
+                                                    "type": "string"
                                                 },
                                                 "passenger_count": {
                                                     "type": [
@@ -1119,6 +1162,24 @@
                                                         ]
                                                     }
                                                 },
+                                                "facilities": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "name"
+                                                        ]
+                                                    }
+                                                },
                                                 "schedules": {
                                                     "type": "array",
                                                     "items": {
@@ -1153,6 +1214,7 @@
                                                 "end_date",
                                                 "departure_time",
                                                 "destination",
+                                                "pickup_point",
                                                 "passenger_count",
                                                 "total_price",
                                                 "dp_amount",
@@ -1161,6 +1223,7 @@
                                                 "status",
                                                 "notes",
                                                 "vehicles",
+                                                "facilities",
                                                 "schedules"
                                             ]
                                         }
@@ -1271,6 +1334,9 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "pickup_point": {
+                                                    "type": "string"
+                                                },
                                                 "passenger_count": {
                                                     "type": [
                                                         "integer",
@@ -1386,6 +1452,24 @@
                                                         ]
                                                     }
                                                 },
+                                                "facilities": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "name"
+                                                        ]
+                                                    }
+                                                },
                                                 "schedules": {
                                                     "type": "array",
                                                     "items": {
@@ -1420,6 +1504,7 @@
                                                 "end_date",
                                                 "departure_time",
                                                 "destination",
+                                                "pickup_point",
                                                 "passenger_count",
                                                 "total_price",
                                                 "dp_amount",
@@ -1428,6 +1513,7 @@
                                                 "status",
                                                 "notes",
                                                 "vehicles",
+                                                "facilities",
                                                 "schedules"
                                             ]
                                         }
@@ -1516,6 +1602,13 @@
                                         ],
                                         "maxLength": 150
                                     },
+                                    "pickup_point": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 150
+                                    },
                                     "passenger_count": {
                                         "type": [
                                             "integer",
@@ -1566,6 +1659,16 @@
                                             ]
                                         },
                                         "minItems": 1,
+                                        "uniqueItems": true
+                                    },
+                                    "facility_ids": {
+                                        "type": [
+                                            "array",
+                                            "null"
+                                        ],
+                                        "items": {
+                                            "type": "integer"
+                                        },
                                         "uniqueItems": true
                                     }
                                 }
@@ -1647,6 +1750,9 @@
                                                         "string",
                                                         "null"
                                                     ]
+                                                },
+                                                "pickup_point": {
+                                                    "type": "string"
                                                 },
                                                 "passenger_count": {
                                                     "type": [
@@ -1763,6 +1869,24 @@
                                                         ]
                                                     }
                                                 },
+                                                "facilities": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer"
+                                                            },
+                                                            "name": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "id",
+                                                            "name"
+                                                        ]
+                                                    }
+                                                },
                                                 "schedules": {
                                                     "type": "array",
                                                     "items": {
@@ -1797,6 +1921,7 @@
                                                 "end_date",
                                                 "departure_time",
                                                 "destination",
+                                                "pickup_point",
                                                 "passenger_count",
                                                 "total_price",
                                                 "dp_amount",
@@ -1805,6 +1930,7 @@
                                                 "status",
                                                 "notes",
                                                 "vehicles",
+                                                "facilities",
                                                 "schedules"
                                             ]
                                         }
@@ -2133,7 +2259,7 @@
                                         },
                                         "message": {
                                             "type": "string",
-                                            "const": "Nama perusahaan berhasil diperbarui."
+                                            "const": "Profil perusahaan berhasil diperbarui."
                                         },
                                         "data": {
                                             "type": "object",
@@ -2822,6 +2948,332 @@
                                         "message": {
                                             "type": "string",
                                             "const": "Crew tidak bisa dihapus karena masih dipakai di jadwal atau booking."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/api/v1/facilities": {
+            "get": {
+                "operationId": "facility.index",
+                "tags": [
+                    "Facility"
+                ],
+                "parameters": [
+                    {
+                        "name": "active",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "boolean",
+                                "null"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Facility"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "post": {
+                "operationId": "facility.store",
+                "tags": [
+                    "Facility"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "maxLength": 50
+                                    },
+                                    "description": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 255
+                                    },
+                                    "is_active": {
+                                        "type": [
+                                            "boolean",
+                                            "null"
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "name"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Fasilitas berhasil dibuat."
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/Facility"
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/api/v1/facilities/{facility}": {
+            "get": {
+                "operationId": "facility.show",
+                "tags": [
+                    "Facility"
+                ],
+                "parameters": [
+                    {
+                        "name": "facility",
+                        "in": "path",
+                        "required": true,
+                        "description": "The facility ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/Facility"
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "put": {
+                "operationId": "facility.update",
+                "tags": [
+                    "Facility"
+                ],
+                "parameters": [
+                    {
+                        "name": "facility",
+                        "in": "path",
+                        "required": true,
+                        "description": "The facility ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "maxLength": 50
+                                    },
+                                    "description": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 255
+                                    },
+                                    "is_active": {
+                                        "type": "boolean"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Fasilitas berhasil diperbarui."
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/Facility"
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "facility.destroy",
+                "tags": [
+                    "Facility"
+                ],
+                "parameters": [
+                    {
+                        "name": "facility",
+                        "in": "path",
+                        "required": true,
+                        "description": "The facility ID",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Fasilitas berhasil dihapus."
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Fasilitas tidak bisa dihapus karena masih dipakai di booking."
                                         }
                                     },
                                     "required": [
@@ -6314,6 +6766,49 @@
                     "has_sim"
                 ],
                 "title": "Crew"
+            },
+            "Facility": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "description",
+                    "is_active",
+                    "created_at",
+                    "updated_at"
+                ],
+                "title": "Facility"
             },
             "Permission": {
                 "type": "object",

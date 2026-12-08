@@ -3,7 +3,7 @@
 Dokumen ini adalah **delta plan** untuk frontend engineer. Dokumen utama tetap
 [frontend-plan.md](frontend-plan.md); fokus di sini hanya perubahan untuk fitur booking.
 
-Status backend: **implemented, 111 test hijau**. Base URL production:
+Status backend: **implemented, 121 test hijau**. Base URL production:
 `http://43.157.197.42:8090/api/v1`.
 
 ## 1. Konsep
@@ -25,6 +25,8 @@ Status backend: **implemented, 111 test hijau**. Base URL production:
 | `bookings.create` | ✅ | ✅ | ❌ |
 | `bookings.update` | ✅ | ✅ | ❌ |
 | `bookings.delete` | ✅ | ✅ | ❌ |
+| `facilities.view` | ✅ | ✅ | ❌ |
+| `facilities.create/update/delete` | ✅ | ✅ | ❌ |
 | `schedules.view` | ✅ | ✅ | ✅ |
 | `schedules.create/update/delete` | ✅ | ✅ | ❌ |
 
@@ -63,6 +65,7 @@ interface Booking {
   end_date: string;                // "2026-12-12"
   departure_time: string | null;   // "08:00"
   destination: string | null;
+  pickup_point: string | null;     // free text
   passenger_count: number | null;  // jumlah penumpang, >= 1
   total_price: number;             // rupiah bulat
   dp_amount: number;
@@ -71,6 +74,7 @@ interface Booking {
   status: BookingStatus;
   notes: string | null;
   vehicles: BookingVehicle[];
+  facilities: { id: number; name: string }[];
   schedules: BookingSchedule[];
 }
 
@@ -100,6 +104,7 @@ Catatan:
 - `departure_time` memakai `HH:mm` atau null.
 - Harga/DP integer rupiah; jangan pakai float.
 - `passenger_count` integer >= 1 atau null; tidak memengaruhi jumlah schedule.
+- `facilities` array `{ id, name }` per booking (bukan per bus), hanya fasilitas yang dipilih.
 - `marketing` boleh crew aktif mana pun.
 
 ## 5. API booking
@@ -150,6 +155,7 @@ Response:
     "end_date": "2026-12-12",
     "departure_time": "08:00",
     "destination": "Bandung",
+    "pickup_point": "Terminal Kampung Rambutan",
     "passenger_count": 35,
     "total_price": 5000000,
     "dp_amount": 1000000,
@@ -170,6 +176,10 @@ Response:
         "driver": { "id": 2, "name": "Budi" },
         "kondektur": { "id": 3, "name": "Siti" }
       }
+    ],
+    "facilities": [
+      { "id": 1, "name": "Bantal" },
+      { "id": 2, "name": "Selimut" }
     ],
     "schedules": [
       { "id": 10, "schedule_date": "2026-12-10", "status": "booked" },
@@ -195,6 +205,7 @@ Response:
   "end_date": "2026-12-12",
   "departure_time": "08:00",
   "destination": "Bandung",
+  "pickup_point": "Terminal Kampung Rambutan",
   "passenger_count": 35,
   "total_price": 5000000,
   "dp_amount": 1000000,
@@ -202,7 +213,8 @@ Response:
   "vehicles": [
     { "vehicle_id": 1, "driver_id": 2, "kondektur_id": 3 },
     { "vehicle_id": 2, "driver_id": null, "kondektur_id": null }
-  ]
+  ],
+  "facility_ids": [1, 2]
 }
 ```
 
@@ -212,6 +224,7 @@ Validasi penting:
 - `start_date`, `end_date` wajib; `end_date >= start_date`.
 - `total_price` wajib integer >= 0.
 - `passenger_count` opsional, integer >= 1.
+- `facility_ids` opsional, array id fasilitas unik; hanya fasilitas `is_active` yang diterima. Fasilitas per booking, bukan per bus.
 - `dp_amount` opsional, default 0, tidak boleh melebihi `total_price`.
 - `vehicles` minimal 1; `vehicle_id` tidak boleh duplikat dan harus aktif.
 - `driver_id` opsional, cukup crew aktif; SIM tidak wajib (`has_sim` hanya informasi).
@@ -230,10 +243,11 @@ Boleh dikirim:
 - `customer_name`, `customer_phone`, `customer_email`, `customer_address`
 - `marketing_id`
 - `start_date`, `end_date`
-- `departure_time`, `destination`, `notes`
+- `departure_time`, `destination`, `pickup_point`, `notes`
 - `passenger_count`: integer >= 1 atau null
 - `total_price`, `dp_amount`
 - `vehicles`: array `{ vehicle_id, driver_id?, kondektur_id? }` (validasi sama dengan create)
+- `facility_ids`: array id fasilitas aktif (opsional; jika dikirim, fasilitas disinkronkan)
 
 Perilaku:
 - Booking `cancelled` tidak bisa diedit; backend membalas `422`.
@@ -244,6 +258,7 @@ Perilaku:
   - Konflik bus/crew (dengan booking lain, atau crew yang sama di dua bus pada tanggal yang sama) membalas `422` dan seluruh perubahan di-rollback. Data lama (tanggal, bus, crew, schedule) tetap.
   - Bus yang dihapus dari `vehicles` dilepas schedule-nya dan kembali bebas.
 - Jika tanggal dan bus/crew tidak berubah, hanya header yang diupdate; `departure_time`, `destination`, dan `notes` ikut disinkronkan ke semua schedule.
+- `facility_ids` hanya disinkronkan jika field dikirim. Tanpa `facility_ids`, fasilitas booking lama dipertahankan. Mengirim array kosong menghapus semua fasilitas booking.
 
 Tidak perlu cancel/rebook untuk mengubah tanggal/bus/crew. `dp_amount` divalidasi terhadap `total_price` hasil gabungan (nilai baru atau lama).
 
@@ -279,6 +294,7 @@ Urutan field yang disarankan:
    - Tanggal selesai (wajib; default sama dengan tanggal mulai)
    - Jam berangkat (opsional)
    - Tujuan (opsional)
+   - Titik penjemputan (opsional, free text)
    - Jumlah penumpang (opsional; integer >= 1, boleh kosong/null)
 4. **Bus**
    - Tombol tambah bus; setiap baris:
@@ -288,14 +304,18 @@ Urutan field yang disarankan:
    - Tampilkan thumbnail kendaraan di baris terpilih.
    - Cegah pilih kendaraan yang sama dua kali.
    - Cegah crew yang sama dipakai di dua baris.
-5. **Harga**
+5. **Fasilitas**
+   - Multi-select/checkbox fasilitas booking (opsional; berlaku untuk seluruh booking, bukan per bus).
+   - Load dari `GET /facilities?active=1` (urut nama).
+   - Kirim `facility_ids` berisi id terpilih; array kosong = tanpa fasilitas.
+6. **Harga**
    - Total harga (wajib; integer rupiah)
    - DP (default 0; tidak boleh > total)
    - Preview sisa pembayaran dan status:
      - DP 0 -> `unpaid`
      - 0 < DP < total -> `dp_paid`
      - DP >= total -> `paid`
-6. **Catatan** (opsional)
+7. **Catatan** (opsional)
 
 UX:
 - Tampilkan ringkasan jumlah schedule yang akan dibuat: `jumlah bus x jumlah hari`.
@@ -312,11 +332,12 @@ Tampilkan:
 - Jumlah penumpang (`passenger_count`, null jika tidak diisi).
 - Total, DP, sisa.
 - Daftar bus + driver/kondektur + thumbnail.
+- Daftar fasilitas booking (`facilities`), kosongkan state jika tidak ada.
 - Daftar schedule yang dihasilkan (tanggal + status).
 - Tombol Edit (header + tanggal/bus/crew), Cancel (konfirmasi), dan link ke jadwal per bus.
 
 Edit:
-- Form edit bisa mengirim field header, tanggal, dan `vehicles` (bus + driver/kondektur per bus).
+- Form edit bisa mengirim field header, tanggal, `vehicles` (bus + driver/kondektur per bus), dan `facility_ids` (multi-select fasilitas; kosongkan untuk menghapus semua).
 - Crew per bus berlaku untuk semua tanggal bus tersebut.
 - Booking ID tetap setelah edit; schedule ID boleh berubah.
 - Konflik reschedule/bus/crew membalas `422` dan me-rollback; data lama tetap tampil.

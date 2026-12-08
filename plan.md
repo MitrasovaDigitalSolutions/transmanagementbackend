@@ -1,6 +1,6 @@
 # TransManagement — Rencana Backend Manajemen Armada
 
-Status: **implementasi selesai (M1-M5)** - 111 test hijau. Catatan operasional ada di bagian 11.
+Status: **implementasi selesai (M1-M5)** - 121 test hijau. Catatan operasional ada di bagian 11.
 
 ## 1. Tujuan & Scope
 
@@ -45,7 +45,7 @@ Mengikuti format LandingPage:
 | Role | Hak |
 | :--- | :--- |
 | **superadmin** | Semua permission, termasuk kelola role & user. |
-| **admin** | CRUD kendaraan, tipe kendaraan, crew, jadwal, booking, kelola user, lihat daftar role (untuk assign), kelola gallery media, profil perusahaan. Tidak bisa CRUD role/permission. |
+| **admin** | CRUD kendaraan, tipe kendaraan, crew, jadwal, booking, fasilitas, kelola user, lihat daftar role (untuk assign), kelola gallery media, profil perusahaan. Tidak bisa CRUD role/permission. |
 | **crew** | `vehicles.view`, `schedules.view` saja (read-only). Satu akun global untuk crew. |
 
 Daftar permission:
@@ -142,6 +142,7 @@ Constraint & index:
 | end_date | date | wajib; >= start_date |
 | departure_time | time, nullable | |
 | destination | string(150), nullable | |
+| pickup_point | string(150), nullable | titik penjemputan (free text) |
 | passenger_count | unsignedInteger, nullable | jumlah penumpang; >= 1 |
 | total_price | unsignedBigInteger | rupiah bulat |
 | dp_amount | unsignedBigInteger | default 0; <= total_price |
@@ -163,6 +164,25 @@ Accessor: `remaining_amount`, `payment_status` (`unpaid` / `dp_paid` / `paid`).
 | timestamps | | |
 
 Constraint: unik `(booking_id, vehicle_id)`.
+
+### facilities
+| Kolom | Tipe | Aturan |
+| :--- | :--- | :--- |
+| id | bigint | PK |
+| name | string(50) | unik - mis. Bantal, Selimut, Leg-Rest, Dispenser |
+| description | string(255), nullable | keterangan |
+| is_active | boolean | default `true`, index |
+| timestamps | | |
+
+### booking_facilities
+| Kolom | Tipe | Aturan |
+| :--- | :--- | :--- |
+| id | bigint | PK |
+| booking_id | FK bookings | cascade on delete |
+| facility_id | FK facilities | restrict on delete |
+| timestamps | | |
+
+Constraint: unik `(booking_id, facility_id)`. Fasilitas dipilih per booking (bukan per bus).
 
 ### attachments (polymorphic)
 | Kolom | Tipe | Aturan |
@@ -344,6 +364,15 @@ Kendaraan tanpa record dianggap `ready` tapi `is_recorded=false`, supaya fronten
 | PUT | `/bookings/{id}` | `bookings.update` | Edit booking termasuk tanggal/bus/crew per bus (atomik) |
 | DELETE | `/bookings/{id}` | `bookings.delete` | Cancel seluruh booking |
 
+### Fasilitas
+| Method | Path | Permission | Fungsi |
+| :--- | :--- | :--- | :--- |
+| GET | `/facilities?active=` | `facilities.view` | Semua fasilitas urut nama; `active=1` filter aktif |
+| POST | `/facilities` | `facilities.create` | Buat fasilitas |
+| GET | `/facilities/{id}` | `facilities.view` | Detail fasilitas |
+| PUT | `/facilities/{id}` | `facilities.update` | Edit parsial fasilitas |
+| DELETE | `/facilities/{id}` | `facilities.delete` | Hapus; 422 jika dipakai booking |
+
 **POST `/bookings`**:
 ```json
 {
@@ -356,6 +385,7 @@ Kendaraan tanpa record dianggap `ready` tapi `is_recorded=false`, supaya fronten
   "end_date": "2026-12-12",
   "departure_time": "08:00",
   "destination": "Bandung",
+  "pickup_point": "Terminal Kampung Rambutan",
   "passenger_count": 35,
   "total_price": 5000000,
   "dp_amount": 1000000,
@@ -363,13 +393,15 @@ Kendaraan tanpa record dianggap `ready` tapi `is_recorded=false`, supaya fronten
   "vehicles": [
     { "vehicle_id": 1, "driver_id": 2, "kondektur_id": 3 },
     { "vehicle_id": 2, "driver_id": null, "kondektur_id": null }
-  ]
+  ],
+  "facility_ids": [1, 2]
 }
 ```
 
 Perilaku:
 - Customer disimpan inline; marketing wajib, boleh crew aktif mana pun.
 - `passenger_count` opsional (integer >= 1), ikut di response booking dan tidak memengaruhi lock/rebuild schedule.
+- `facility_ids` opsional (array id fasilitas aktif, unik); disinkronkan ke `booking_facilities` dalam transaksi yang sama. Fasilitas per booking, bukan per bus. Response booking memuat `facilities: [{ id, name }]`; `PUT` tanpa `facility_ids` mempertahankan fasilitas lama.
 - Harga/DP per booking, bukan per bus; DP boleh 0 dan tidak boleh > total.
 - Driver/kondektur per bus opsional; keduanya cukup crew aktif. SIM hanya inventaris opsional.
 - Satu schedule dibuat per bus per tanggal dengan status `booked` dan `booking_id`.
@@ -457,6 +489,7 @@ Perilaku:
 20. Booking membuat schedule `booked` dan langsung mengunci schedule tersebut; edit/hapus schedule booking ditolak 422.
 21. Cancel booking membatalkan seluruh bus dan menghapus semua schedule terkait; booking tetap tersimpan sebagai history `cancelled`.
 22. Perubahan tanggal/bus/crew booking dilakukan lewat PUT dan membangun ulang schedule secara atomik; booking ID stabil, schedule ID boleh berubah, dan konflik me-rollback tanpa cancel/rebook.
+23. Fasilitas master bisa dihapus hanya jika belum dipakai booking (422). Fasilitas nonaktif tidak bisa dipilih saat create/update booking.
 
 ## 7. Struktur Folder
 
@@ -491,6 +524,7 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Gallery: list + search `q` & filter category, replace file (file lama hilang), edit label/expires_at, hapus, signed URL dokumen bisa diakses tanpa token dan expired setelah 30 menit.
 - User & role: CRUD, assign role, role dipakai tidak bisa dihapus, tidak bisa hapus diri sendiri.
 - Booking: create single/multi bus, customer/marketing wajib, driver/kondektur opsional, DP 0/parsial/penuh, konflik bus/crew rollback, update header, edit tanggal/bus/crew atomik + rollback konflik, crew per bus berlaku semua tanggal, booking ID stabil, cancel seluruh booking, schedule lock, public schedule hanya thumbnail + crew toggle, crew 403.
+- Fasilitas: CRUD, nama unik, filter `active`, delete ditolak jika dipakai booking, crew 403; booking create/update dengan `facility_ids`, update tanpa `facility_ids` mempertahankan, fasilitas invalid/nonaktif ditolak, response memuat `facilities`.
 
 ## 9. Milestone
 
@@ -529,8 +563,9 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Kendaraan publik (`GET /public/vehicles`): selesai.
 - Profil perusahaan (`GET/PUT /settings/company`, `POST/DELETE /settings/company/logo`, `GET /public/company`), termasuk bank & alamat kantor: selesai.
 - Booking (`GET/POST /bookings`, `GET/PUT/DELETE /bookings/{id}`), schedule lock, customer inline, marketing wajib, multi-bus, harga/DP, `passenger_count`, edit tanggal/bus/crew atomik: selesai.
+- Master fasilitas (`GET/POST /facilities`, `GET/PUT/DELETE /facilities/{id}`) + `facility_ids` per booking (`booking_facilities`): selesai.
 - Seeder role + superadmin (password production wajib diisi): selesai.
-- Test: `php artisan test` → 111 passed.
+- Test: `php artisan test` → 121 passed.
 - Full reset production 8 Des 2026: akun `admin@mitratrans.com` (superadmin) + `crew@mitratrans.com` (crew); kendaraan, tipe kendaraan, crew, jadwal, booking, lampiran/file dihapus; role/permission, company settings, dan public-schedule settings dipertahankan. Backup `db-20261208-135857.dump` + `storage-20261208-135857.tar.gz`; restore check OK.
 - Deviasi/penyesuaian saat implementasi:
   - Admin diberi `roles.view` agar bisa memilih role saat membuat user; CRUD role tetap hanya superadmin.

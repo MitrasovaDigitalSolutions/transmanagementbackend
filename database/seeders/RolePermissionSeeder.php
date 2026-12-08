@@ -19,6 +19,7 @@ class RolePermissionSeeder extends Seeder
             'crews.view', 'crews.create', 'crews.update', 'crews.delete',
             'schedules.view', 'schedules.create', 'schedules.update', 'schedules.delete',
             'bookings.view', 'bookings.create', 'bookings.update', 'bookings.delete',
+            'facilities.view', 'facilities.create', 'facilities.update', 'facilities.delete',
             'users.view', 'users.create', 'users.update', 'users.delete',
             'roles.view', 'roles.create', 'roles.update', 'roles.delete',
             'media.view', 'media.update', 'media.delete',

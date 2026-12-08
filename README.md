@@ -67,6 +67,7 @@ Base URL: `/api/v1`. Kirim header `Authorization: Bearer <token>` untuk endpoint
 | Crew | `GET/POST /crews`, `GET/PUT/DELETE /crews/{id}` |
 | Jadwal | `GET /schedules`, `GET /schedules/daily?date=YYYY-MM-DD`, `POST /schedules`, `GET/PUT/DELETE /schedules/{id}` |
 | Booking | `GET/POST /bookings`, `GET/PUT/DELETE /bookings/{id}` |
+| Fasilitas | `GET/POST /facilities`, `GET/PUT/DELETE /facilities/{id}` |
 | Jadwal publik | `GET /public/schedules` (publik, throttle 60/menit) |
 | Kendaraan publik | `GET /public/vehicles` (publik, throttle 60/menit) |
 | Pengaturan | `GET/PUT /settings/public-schedule` (tampilkan/sembunyikan crew di jadwal publik) |
@@ -107,7 +108,7 @@ Lihat [DEPLOY.md](DEPLOY.md). Ringkas: image `ghcr.io/mitrasovadigitalsolutions/
 | Role | Akses |
 | :--- | :--- |
 | superadmin | Semua, termasuk role & permission |
-| admin | Operasional (kendaraan, tipe, crew, jadwal, booking), user, lihat role, media |
+| admin | Operasional (kendaraan, tipe, crew, jadwal, booking, fasilitas), user, lihat role, media |
 | crew | Read-only `vehicles.view` + `schedules.view` |
 
 Hanya superadmin yang bisa memberi role `superadmin` atau mengubah/menghapus akun superadmin. Role `superadmin` tidak bisa diubah/dihapus, dan minimal satu akun superadmin harus tetap ada.
@@ -125,14 +126,16 @@ Hanya superadmin yang bisa memberi role `superadmin` atau mengubah/menghapus aku
 
 ## Booking
 
-- Satu booking punya customer inline, satu marketing (crew aktif mana pun), banyak bus, satu total harga, dan satu DP.
+- Satu booking punya customer inline, satu marketing (crew aktif mana pun), banyak bus, satu titik penjemputan (free text), satu total harga, dan satu DP.
+- `pickup_point` opsional (free text, maks. 150) untuk titik penjemputan.
 - `passenger_count` opsional (integer >= 1) untuk jumlah penumpang; tidak memengaruhi lock/rebuild schedule.
 - Tiap bus punya driver dan kondektur **opsional**; keduanya cukup crew aktif, SIM tidak wajib.
 - `POST /bookings` membuat satu schedule per bus per tanggal dengan status `booked`; semua dicek dalam satu transaksi.
 - Jika bus/crew bentrok, seluruh booking rollback (tidak ada partial).
 - Schedule `booked` tidak bisa diubah/dihapus lewat `/schedules`; cancel lewat `DELETE /bookings/{id}`.
-- `PUT /bookings/{id}` bisa mengubah customer/marketing/harga/DP/jam/tujuan/catatan/jumlah penumpang sekaligus tanggal, bus, dan crew per bus (berlaku untuk semua tanggal). Reschedule/rebuild schedule dilakukan atomik tanpa cancel/rebook; konflik membalas 422 dan me-rollback ke data lama.
+- `PUT /bookings/{id}` bisa mengubah customer/marketing/harga/DP/jam/tujuan/titik jemput/catatan/jumlah penumpang sekaligus tanggal, bus, dan crew per bus (berlaku untuk semua tanggal). Reschedule/rebuild schedule dilakukan atomik tanpa cancel/rebook; konflik membalas 422 dan me-rollback ke data lama.
 - DP boleh 0. `payment_status`: `unpaid` (DP 0), `dp_paid`, atau `paid`.
+- Fasilitas dipilih per booking (bukan per bus) lewat `facility_ids` opsional di `POST`/`PUT`; hanya fasilitas `is_active` yang diterima. Response booking memuat `facilities: [{ id, name }]`. `PUT` tanpa `facility_ids` tidak mengubah fasilitas yang sudah ada.
 - Customer, harga, DP, dan marketing tidak pernah dikirim ke endpoint publik.
 - Kontrak frontend: [frontend-booking-plan.md](frontend-booking-plan.md).
 

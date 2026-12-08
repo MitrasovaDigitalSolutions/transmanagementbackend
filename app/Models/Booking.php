@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Booking extends Model
@@ -21,6 +22,7 @@ class Booking extends Model
         'end_date',
         'departure_time',
         'destination',
+        'pickup_point',
         'passenger_count',
         'total_price',
         'dp_amount',
@@ -60,6 +62,11 @@ class Booking extends Model
     public function schedules(): HasMany
     {
         return $this->hasMany(Schedule::class);
+    }
+
+    public function facilities(): BelongsToMany
+    {
+        return $this->belongsToMany(Facility::class, 'booking_facilities')->withTimestamps();
     }
 
     public function getRemainingAmountAttribute(): int
