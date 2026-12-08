@@ -52,7 +52,6 @@ class MediaTest extends TestCase
     {
         return Crew::create([
             'name' => 'Budi',
-            'type' => 'driver',
             'sim_number' => 'SIM-001',
             'sim_type' => 'B2',
             'sim_expires_at' => '2027-01-01',

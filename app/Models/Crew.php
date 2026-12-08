@@ -12,7 +12,6 @@ class Crew extends Model
 
     protected $fillable = [
         'name',
-        'type',
         'nik',
         'phone',
         'sim_number',
@@ -22,11 +21,22 @@ class Crew extends Model
         'status',
     ];
 
+    protected $appends = [
+        'has_sim',
+    ];
+
     protected function casts(): array
     {
         return [
             'sim_expires_at' => 'date',
         ];
+    }
+
+    public function getHasSimAttribute(): bool
+    {
+        return filled($this->sim_number)
+            && filled($this->sim_type)
+            && filled($this->sim_expires_at);
     }
 
     public function documents(): MorphMany

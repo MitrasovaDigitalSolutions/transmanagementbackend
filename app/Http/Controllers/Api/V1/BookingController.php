@@ -456,9 +456,7 @@ class BookingController extends Controller
             if ($driverId !== null) {
                 $driver = Crew::find($driverId);
 
-                if (! $driver || $driver->type !== 'driver') {
-                    $errors["vehicles.{$index}.driver_id"] = 'Crew yang dipilih harus bertipe driver.';
-                } elseif ($driver->status !== 'active') {
+                if (! $driver || $driver->status !== 'active') {
                     $errors["vehicles.{$index}.driver_id"] = 'Driver yang dipilih harus aktif.';
                 }
             }
@@ -466,9 +464,7 @@ class BookingController extends Controller
             if ($kondekturId !== null) {
                 $kondektur = Crew::find($kondekturId);
 
-                if (! $kondektur || $kondektur->type !== 'kondektur') {
-                    $errors["vehicles.{$index}.kondektur_id"] = 'Crew yang dipilih harus bertipe kondektur.';
-                } elseif ($kondektur->status !== 'active') {
+                if (! $kondektur || $kondektur->status !== 'active') {
                     $errors["vehicles.{$index}.kondektur_id"] = 'Kondektur yang dipilih harus aktif.';
                 }
             }

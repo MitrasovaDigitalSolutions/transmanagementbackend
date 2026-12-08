@@ -1,6 +1,6 @@
 # TransManagement
 
-Backend API manajemen armada: kendaraan, tipe kendaraan, crew (driver/kondektur), jadwal harian, booking multi-bus, role & permission, serta gallery media.
+Backend API manajemen armada: kendaraan, tipe kendaraan, crew, jadwal harian, booking multi-bus (driver/kondektur/marketing), role & permission, serta gallery media.
 
 Dokumen: [plan.md](plan.md) (backend), [frontend-plan.md](frontend-plan.md) (handover frontend), [frontend-booking-plan.md](frontend-booking-plan.md) (delta booking untuk frontend), [DEPLOY.md](DEPLOY.md) (production).
 
@@ -77,6 +77,8 @@ Base URL: `/api/v1`. Kirim header `Authorization: Bearer <token>` untuk endpoint
 | Media | `GET /media`, `PUT /media/{id}`, `POST /media/{id}/replace`, `DELETE /media/{id}` |
 | File dokumen | `GET /attachments/{id}/file` (signed URL, 30 menit) |
 
+Crew tidak punya tipe; role driver/kondektur/marketing ditentukan saat booking atau jadwal manual. SIM hanya data inventaris opsional; `has_sim` menandai kelengkapan SIM untuk informasi UI, bukan syarat penugasan.
+
 Response sukses: `{ success, message?, data }`. List memakai `data` + `meta` pagination. Error validasi: `{ success: false, message, errors }`.
 
 `GET /public/vehicles` hanya mengembalikan kendaraan berstatus `active`, urut `code`, tanpa pagination. Field: `id`, `code`, `name`, `plate_number`, `seat_capacity`, `year`, `vehicle_type { id, name }`, `thumbnail_url`. `notes`, status internal, dan lampiran tidak pernah diekspos.
@@ -116,15 +118,15 @@ Hanya superadmin yang bisa memberi role `superadmin` atau mengubah/menghapus aku
 - `POST /schedules` menerima `schedule_date` **atau** `start_date` + `end_date`; rentang disimpan per tanggal.
 - Input ulang tanggal yang sama meng-update record (bukan duplikat).
 - Crew tidak boleh bertugas di dua kendaraan pada tanggal yang sama.
-- Driver wajib punya SIM; kondektur tidak.
+- SIM bersifat inventaris opsional; tidak ada kewajiban SIM saat menugaskan driver/kondektur.
 - Status jadwal: `ready`, `in_use`, `maintenance`, `off`.
 - `GET /schedules/daily` mengembalikan semua kendaraan; yang belum punya record berstatus `ready` dengan `is_recorded=false`.
 - `GET /public/schedules` hanya menampilkan record jadwal yang sudah ada (tanpa kendaraan kosong), default hari ini (Asia/Jakarta), filter `date` atau `from`+`to`. Driver/kondektur hanya dikirim jika toggle `show_crew` aktif; data sensitif crew (NIK, SIM, telepon, alamat, catatan) tidak pernah diekspos.
 
 ## Booking
 
-- Satu booking punya customer inline, satu marketing (crew aktif tipe apa pun), banyak bus, satu total harga, dan satu DP.
-- Tiap bus punya driver dan kondektur **opsional**; kondektur memakai tipe crew yang sudah ada.
+- Satu booking punya customer inline, satu marketing (crew aktif mana pun), banyak bus, satu total harga, dan satu DP.
+- Tiap bus punya driver dan kondektur **opsional**; keduanya cukup crew aktif, SIM tidak wajib.
 - `POST /bookings` membuat satu schedule per bus per tanggal dengan status `booked`; semua dicek dalam satu transaksi.
 - Jika bus/crew bentrok, seluruh booking rollback (tidak ada partial).
 - Schedule `booked` tidak bisa diubah/dihapus lewat `/schedules`; cancel lewat `DELETE /bookings/{id}`.

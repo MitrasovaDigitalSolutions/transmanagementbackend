@@ -145,20 +145,42 @@ class ScheduleTest extends TestCase
         $this->assertDatabaseCount('schedules', 1);
     }
 
-    public function test_kondektur_cannot_be_submitted_as_driver(): void
+    public function test_driver_without_sim_is_accepted_as_inventory_only(): void
     {
         $this->actingAsAdmin();
 
         $vehicle = $this->makeVehicle('B-01');
-        $kondektur = $this->makeCrew('kondektur');
+        $crew = $this->makeCrew('kondektur');
 
         $this->postJson('/api/v1/schedules', [
             'vehicle_id' => $vehicle->id,
             'schedule_date' => now()->addDays(10)->toDateString(),
-            'driver_id' => $kondektur->id,
-        ])->assertStatus(422)->assertJsonValidationErrors('driver_id');
+            'driver_id' => $crew->id,
+        ])->assertCreated();
 
-        $this->assertDatabaseCount('schedules', 0);
+        $this->assertDatabaseHas('schedules', [
+            'vehicle_id' => $vehicle->id,
+            'driver_id' => $crew->id,
+        ]);
+    }
+
+    public function test_kondektur_without_sim_is_accepted(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $crew = $this->makeCrew('kondektur');
+
+        $this->postJson('/api/v1/schedules', [
+            'vehicle_id' => $vehicle->id,
+            'schedule_date' => now()->addDays(10)->toDateString(),
+            'kondektur_id' => $crew->id,
+        ])->assertCreated();
+
+        $this->assertDatabaseHas('schedules', [
+            'vehicle_id' => $vehicle->id,
+            'kondektur_id' => $crew->id,
+        ]);
     }
 
     public function test_driver_and_kondektur_cannot_be_the_same_person(): void
@@ -367,7 +389,6 @@ class ScheduleTest extends TestCase
     {
         $attributes = [
             'name' => ucfirst($type).' '.fake()->unique()->numerify('###'),
-            'type' => $type,
         ];
 
         if ($type === 'driver') {

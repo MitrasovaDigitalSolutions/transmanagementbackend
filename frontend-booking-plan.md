@@ -98,7 +98,7 @@ Catatan:
 - Tanggal booking memakai `YYYY-MM-DD`.
 - `departure_time` memakai `HH:mm` atau null.
 - Harga/DP integer rupiah; jangan pakai float.
-- `marketing` boleh crew tipe apa pun (driver/kondektur), selama aktif.
+- `marketing` boleh crew aktif mana pun.
 
 ## 5. API booking
 
@@ -204,13 +204,13 @@ Response:
 
 Validasi penting:
 - `customer_name` dan `customer_phone` wajib.
-- `marketing_id` wajib, crew aktif, tipe apa pun.
+- `marketing_id` wajib, crew aktif, tanpa tipe khusus.
 - `start_date`, `end_date` wajib; `end_date >= start_date`.
 - `total_price` wajib integer >= 0.
 - `dp_amount` opsional, default 0, tidak boleh melebihi `total_price`.
 - `vehicles` minimal 1; `vehicle_id` tidak boleh duplikat dan harus aktif.
-- `driver_id` opsional, harus crew tipe `driver` dan aktif.
-- `kondektur_id` opsional, harus crew tipe `kondektur` dan aktif.
+- `driver_id` opsional, cukup crew aktif; SIM tidak wajib (`has_sim` hanya informasi).
+- `kondektur_id` opsional, harus crew aktif.
 - Driver dan kondektur dalam satu bus tidak boleh orang yang sama.
 - Crew tidak boleh dipakai di dua bus pada tanggal yang sama.
 - Kalau ada konflik bus/crew, seluruh booking rollback (tidak ada partial).
@@ -267,7 +267,7 @@ Urutan field yang disarankan:
    - Alamat (opsional)
 2. **Marketing**
    - Select marketing (wajib).
-   - Load dari `GET /crews?status=active&per_page=100`; semua tipe crew boleh.
+   - Load dari `GET /crews?status=active&per_page=100`; semua crew aktif boleh.
 3. **Trip**
    - Tanggal mulai (wajib)
    - Tanggal selesai (wajib; default sama dengan tanggal mulai)
@@ -276,8 +276,8 @@ Urutan field yang disarankan:
 4. **Bus**
    - Tombol tambah bus; setiap baris:
      - kendaraan (wajib, hanya `active`)
-     - driver (opsional; `GET /crews?type=driver&status=active`)
-     - kondektur (opsional; `GET /crews?type=kondektur&status=active`)
+     - driver (opsional; `GET /crews?status=active`; `has_sim` hanya badge informasi)
+     - kondektur (opsional; `GET /crews?status=active`)
    - Tampilkan thumbnail kendaraan di baris terpilih.
    - Cegah pilih kendaraan yang sama dua kali.
    - Cegah crew yang sama dipakai di dua baris.
@@ -365,7 +365,7 @@ sebagai berhasil jika response bukan `201`.
 - Buat booking 1 bus tanpa driver/kondektur, DP 0.
 - Buat booking multi-bus dengan driver/kondektur berbeda.
 - DP parsial dan DP penuh; cek badge/payment status.
-- Customer/marketing wajib; marketing dari crew tipe driver/kondektur.
+- Customer/marketing wajib; marketing dari crew aktif mana pun.
 - Duplikat bus dan crew bentrok.
 - Edit header, tanggal, bus, dan crew per bus berhasil; crew satu bus berlaku semua tanggal.
 - Reschedule konflik (bus/crew bentrok atau crew dobel di dua bus) 422 dan rollback; data lama tetap.
@@ -379,7 +379,7 @@ sebagai berhasil jika response bukan `201`.
 ## 12. Asumsi dan batasan
 
 - Tidak ada master customer; customer disimpan inline di booking.
-- Satu marketing per booking; marketing boleh crew tipe apa pun.
+- Satu marketing per booking; marketing boleh crew aktif mana pun.
 - Satu driver dan satu kondektur per bus, keduanya opsional.
 - Harga/DP integer rupiah; belum ada payment gateway/riwayat pembayaran.
 - Reschedule/perubahan bus/crew lewat PUT atomik; booking ID stabil, schedule ID boleh berubah. Cancel tetap seluruh booking.

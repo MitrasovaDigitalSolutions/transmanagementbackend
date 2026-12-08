@@ -11,7 +11,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
 class CrewController extends Controller
 {
@@ -19,7 +18,6 @@ class CrewController extends Controller
     {
         $validated = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
-            'type' => ['nullable', Rule::in(['driver', 'kondektur'])],
             'status' => ['nullable', Rule::in(['active', 'inactive'])],
         ]);
 
@@ -33,7 +31,6 @@ class CrewController extends Controller
                         ->orWhereLike('phone', "%{$q}%", caseSensitive: false);
                 });
             })
-            ->when($validated['type'] ?? null, fn ($query, string $type) => $query->where('type', $type))
             ->when($validated['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
             ->orderBy('name')
             ->paginate($perPage);
@@ -54,12 +51,11 @@ class CrewController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'type' => ['required', Rule::in(['driver', 'kondektur'])],
             'nik' => ['nullable', 'digits:16', Rule::unique('crews', 'nik')],
             'phone' => ['nullable', 'string', 'max:30'],
-            'sim_number' => ['nullable', 'string', 'max:30', 'required_if:type,driver'],
-            'sim_type' => ['nullable', Rule::in(['A', 'B1', 'B2', 'C']), 'required_if:type,driver'],
-            'sim_expires_at' => ['nullable', 'date', 'required_if:type,driver'],
+            'sim_number' => ['nullable', 'string', 'max:30'],
+            'sim_type' => ['nullable', Rule::in(['A', 'B1', 'B2', 'C'])],
+            'sim_expires_at' => ['nullable', 'date'],
             'address' => ['nullable', 'string'],
             'status' => ['nullable', Rule::in(['active', 'inactive'])],
         ]);
@@ -91,7 +87,6 @@ class CrewController extends Controller
     {
         $validated = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:100'],
-            'type' => ['sometimes', 'required', Rule::in(['driver', 'kondektur'])],
             'nik' => ['sometimes', 'nullable', 'digits:16', Rule::unique('crews', 'nik')->ignore($crew->id)],
             'phone' => ['sometimes', 'nullable', 'string', 'max:30'],
             'sim_number' => ['sometimes', 'nullable', 'string', 'max:30'],
@@ -100,28 +95,6 @@ class CrewController extends Controller
             'address' => ['sometimes', 'nullable', 'string'],
             'status' => ['sometimes', 'required', Rule::in(['active', 'inactive'])],
         ]);
-
-        $type = $validated['type'] ?? $crew->type;
-
-        if ($type === 'driver') {
-            $simNumber = array_key_exists('sim_number', $validated) ? $validated['sim_number'] : $crew->sim_number;
-            $simType = array_key_exists('sim_type', $validated) ? $validated['sim_type'] : $crew->sim_type;
-            $simExpiresAt = array_key_exists('sim_expires_at', $validated) ? $validated['sim_expires_at'] : $crew->sim_expires_at;
-
-            $errors = [];
-            if (empty($simNumber)) {
-                $errors['sim_number'] = 'Nomor SIM wajib diisi untuk driver.';
-            }
-            if (empty($simType)) {
-                $errors['sim_type'] = 'Tipe SIM wajib diisi untuk driver.';
-            }
-            if (empty($simExpiresAt)) {
-                $errors['sim_expires_at'] = 'Masa berlaku SIM wajib diisi untuk driver.';
-            }
-            if ($errors) {
-                throw ValidationException::withMessages($errors);
-            }
-        }
 
         $crew->update($validated);
 

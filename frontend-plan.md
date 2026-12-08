@@ -28,7 +28,7 @@ Aplikasi manajemen armada:
 
 - Master tipe kendaraan (Bus, Elf, Hiace, MPV, dll).
 - Kendaraan: data unit, status aktif, thumbnail, dokumen STNK/KIR.
-- Crew: driver dan kondektur, data SIM, dokumen SIM.
+- Crew: data umum, SIM opsional, dokumen SIM.
 - Jadwal: ketersediaan kendaraan per hari, crew bertugas, jam/tujuan pemakaian.
 - Gallery media: cari, lihat, ganti, edit metadata, hapus lampiran.
 - User & role: admin mengelola user; superadmin mengelola role/permission.
@@ -233,11 +233,12 @@ Upload:
 
 ### 8.6 Crew — List
 
-Filter: `q` (nama/nik/phone), `type` (`driver`/`kondektur`), `status`, `per_page`.
+Filter: `q` (nama/nik/phone), `status`, `per_page`.
 
-Kolom: nama, tipe, NIK, telepon, SIM (nomor/tipe/expiry), status, aksi.
+Kolom: nama, NIK, telepon, SIM (nomor/tipe/expiry), status, aksi.
 
-- Badge driver/kondektur.
+- Tanpa badge tipe; role driver/kondektur/marketing hanya ditentukan saat booking atau jadwal.
+- `has_sim` (boolean) hanya informasi kelengkapan SIM; tidak wajib untuk kandidat driver.
 - Highlight SIM yang kedaluwarsa atau < 30 hari.
 - Urutan nama A–Z.
 
@@ -248,17 +249,16 @@ Field:
 | Field | Wajib | Aturan |
 | :--- | :---: | :--- |
 | name | ✅ | max 100 |
-| type | ✅ | `driver` / `kondektur` |
 | nik | ❌ | 16 digit, unik |
 | phone | ❌ | max 30 |
-| sim_number | driver ✅ | max 30 |
-| sim_type | driver ✅ | `A`, `B1`, `B2`, `C` |
-| sim_expires_at | driver ✅ | date |
+| sim_number | ❌ | max 30 |
+| sim_type | ❌ | `A`, `B1`, `B2`, `C` |
+| sim_expires_at | ❌ | date |
 | address | ❌ | text |
 | status | ❌ | `active`/`inactive` |
 
-- Jika `type=kondektur`, sembunyikan field SIM.
-- Jika mengganti driver → kondektur, field SIM tidak wajib.
+- SIM opsional di master dan tidak menjadi syarat penugasan; hanya data inventaris.
+- `has_sim` dihitung dari lengkap/tidaknya ketiga field SIM.
 - Detail memuat `documents` (foto SIM) untuk user dengan `media.view`.
 - Upload dokumen crew: `POST /crews/{id}/attachments`, hanya `category=document`; label mis. "SIM A".
 - Delete crew yang sudah dipakai jadwal → 422.
@@ -337,7 +337,7 @@ Aturan:
 - Rentang disimpan per tanggal. Tanggal yang sudah ada akan **di-update** (upsert), bukan duplikat.
 - Tampilkan warning: "Rentang akan menimpa jadwal yang sudah ada di tanggal tersebut."
 - Crew double-booking per tanggal → 422; seluruh rentang rollback.
-- Driver harus crew tipe driver; kondektur harus crew tipe kondektur; tidak boleh orang yang sama.
+- Driver/kondektur cukup crew aktif; SIM tidak wajib; tidak boleh orang yang sama.
 - Satu kendaraan hanya boleh satu record per tanggal.
 - `departure_time` format `HH:mm`.
 - Update satu record: `PUT /schedules/{id}` (partial fields, tapi method PUT).
@@ -485,7 +485,6 @@ Error lain (401/403/404/429/422 guard) bisa berupa `{ "message": "..." }`. Selal
 
 ```ts
 type VehicleStatus = "active" | "inactive";
-type CrewType = "driver" | "kondektur";
 type ScheduleStatus = "ready" | "in_use" | "maintenance" | "off";
 type AttachmentCategory = "thumbnail" | "document";
 
@@ -515,12 +514,12 @@ interface Vehicle {
 interface Crew {
   id: number;
   name: string;
-  type: CrewType;
   nik: string | null;
   phone: string | null;
   sim_number: string | null;
   sim_type: "A" | "B1" | "B2" | "C" | null;
   sim_expires_at: string | null;
+  has_sim: boolean;
   address: string | null;
   status: VehicleStatus;
   documents?: Attachment[];
@@ -592,7 +591,7 @@ Catatan: `path` internal attachment tidak perlu dipakai di UI; gunakan `url`.
 | PUT | `/vehicles/{id}` | `vehicles.update` | Update parsial |
 | DELETE | `/vehicles/{id}` | `vehicles.delete` | 422 jika ada jadwal |
 | POST | `/vehicles/{id}/attachments` | `vehicles.update` | Upload thumbnail/dokumen |
-| GET | `/crews` | `crews.view` | Filter `q,type,status,per_page` |
+| GET | `/crews` | `crews.view` | Filter `q,status,per_page`; `has_sim` hanya informasi |
 | POST | `/crews` | `crews.create` | Create |
 | GET | `/crews/{id}` | `crews.view` | Detail + documents |
 | PUT | `/crews/{id}` | `crews.update` | Update parsial |
@@ -652,17 +651,17 @@ Kendaraan create:
 }
 ```
 
-Crew driver:
+Crew:
 
 ```json
 {
   "name": "Budi",
-  "type": "driver",
   "nik": "3201234567890001",
   "phone": "0812...",
   "sim_number": "1234-5678",
   "sim_type": "B1",
   "sim_expires_at": "2027-05-31",
+  "has_sim": true,
   "status": "active"
 }
 ```
@@ -780,7 +779,7 @@ E2E (Playwright) minimal:
 3. Login crew → hanya jadwal/kendaraan, tidak ada tombol edit.
 4. CRUD tipe kendaraan.
 5. CRUD kendaraan + upload thumbnail + dokumen.
-6. CRUD crew driver (SIM wajib) + kondektur.
+6. CRUD crew generik + SIM opsional; role ditentukan saat booking.
 7. Jadwal single + range; cek upsert dan conflict 422.
 8. Daily view menampilkan kendaraan tanpa record sebagai ready.
 9. Media: search, replace, edit label, delete.

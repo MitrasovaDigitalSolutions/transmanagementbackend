@@ -109,7 +109,7 @@ class ScheduleController extends Controller
         $driverId = $validated['driver_id'] ?? null;
         $kondekturId = $validated['kondektur_id'] ?? null;
 
-        $this->validateCrewTypes($driverId, $kondekturId);
+        $this->validateCrewAssignments($driverId, $kondekturId);
 
         $dates = [];
         if (! empty($validated['schedule_date'])) {
@@ -221,7 +221,7 @@ class ScheduleController extends Controller
             ]);
         }
 
-        $this->validateCrewTypes($driverId, $kondekturId);
+        $this->validateCrewAssignments($driverId, $kondekturId);
 
         $duplicate = Schedule::query()
             ->where('vehicle_id', $vehicleId)
@@ -281,22 +281,24 @@ class ScheduleController extends Controller
         ]);
     }
 
-    private function validateCrewTypes(?int $driverId, ?int $kondekturId): void
+    private function validateCrewAssignments(?int $driverId, ?int $kondekturId): void
     {
         if ($driverId !== null) {
             $driver = Crew::find($driverId);
-            if ($driver && $driver->type !== 'driver') {
+
+            if (! $driver || $driver->status !== 'active') {
                 throw ValidationException::withMessages([
-                    'driver_id' => 'Crew yang dipilih harus bertipe driver.',
+                    'driver_id' => 'Driver yang dipilih harus aktif.',
                 ]);
             }
         }
 
         if ($kondekturId !== null) {
             $kondektur = Crew::find($kondekturId);
-            if ($kondektur && $kondektur->type !== 'kondektur') {
+
+            if (! $kondektur || $kondektur->status !== 'active') {
                 throw ValidationException::withMessages([
-                    'kondektur_id' => 'Crew yang dipilih harus bertipe kondektur.',
+                    'kondektur_id' => 'Kondektur yang dipilih harus aktif.',
                 ]);
             }
         }

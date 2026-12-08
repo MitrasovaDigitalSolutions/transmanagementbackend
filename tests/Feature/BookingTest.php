@@ -132,6 +132,7 @@ class BookingTest extends TestCase
         $inactiveMarketing = $this->makeCrew('kondektur', ['status' => 'inactive']);
         $driver = $this->makeCrew('driver');
         $kondektur = $this->makeCrew('kondektur');
+        $marketingAny = $this->makeCrew('kondektur');
 
         $this->postJson('/api/v1/bookings', [])
             ->assertStatus(422)
@@ -141,11 +142,6 @@ class BookingTest extends TestCase
             'marketing_id' => $inactiveMarketing->id,
             'vehicles' => [['vehicle_id' => $vehicle->id]],
         ]))->assertStatus(422)->assertJsonValidationErrors('marketing_id');
-
-        $this->postJson('/api/v1/bookings', $this->payload([
-            'marketing_id' => $driver->id,
-            'vehicles' => [['vehicle_id' => $vehicle->id, 'driver_id' => $kondektur->id]],
-        ]))->assertStatus(422)->assertJsonValidationErrors('vehicles.0.driver_id');
 
         $this->postJson('/api/v1/bookings', $this->payload([
             'marketing_id' => $driver->id,
@@ -160,8 +156,11 @@ class BookingTest extends TestCase
         ]))->assertStatus(422)->assertJsonValidationErrors('dp_amount');
 
         $this->postJson('/api/v1/bookings', $this->payload([
-            'marketing_id' => $driver->id,
-            'vehicles' => [['vehicle_id' => $vehicle->id], ['vehicle_id' => $other->id]],
+            'marketing_id' => $marketingAny->id,
+            'vehicles' => [
+                ['vehicle_id' => $vehicle->id, 'kondektur_id' => $kondektur->id],
+                ['vehicle_id' => $other->id],
+            ],
         ]))->assertCreated();
 
         $this->postJson('/api/v1/bookings', $this->payload([
@@ -170,6 +169,26 @@ class BookingTest extends TestCase
         ]))->assertStatus(422)->assertJsonValidationErrors('vehicles.0.vehicle_id');
 
         $this->assertDatabaseCount('bookings', 1);
+    }
+
+    public function test_driver_without_sim_is_accepted(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $crewWithoutSim = $this->makeCrew('kondektur');
+        $marketing = $this->makeCrew('kondektur');
+
+        $this->postJson('/api/v1/bookings', $this->payload([
+            'marketing_id' => $marketing->id,
+            'vehicles' => [['vehicle_id' => $vehicle->id, 'driver_id' => $crewWithoutSim->id]],
+        ]))->assertCreated()
+            ->assertJsonPath('data.vehicles.0.driver.id', $crewWithoutSim->id);
+
+        $this->assertDatabaseHas('schedules', [
+            'vehicle_id' => $vehicle->id,
+            'driver_id' => $crewWithoutSim->id,
+        ]);
     }
 
     public function test_vehicle_conflict_rolls_back_whole_booking(): void
@@ -675,7 +694,6 @@ class BookingTest extends TestCase
     {
         $attributes += [
             'name' => ucfirst($type).' '.fake()->unique()->numerify('###'),
-            'type' => $type,
         ];
 
         if ($type === 'driver') {

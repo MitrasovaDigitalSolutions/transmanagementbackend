@@ -4,7 +4,7 @@ Status: **implementasi selesai (M1-M5)** - 105 test hijau. Catatan operasional a
 
 ## 1. Tujuan & Scope
 
-Backend API untuk mengelola armada kendaraan (bukan hanya bus), crew (driver/kondektur), jadwal ketersediaan armada per hari, booking multi-bus, plus role & permission.
+Backend API untuk mengelola armada kendaraan (bukan hanya bus), crew, jadwal ketersediaan armada per hari, booking multi-bus, plus role & permission.
 
 **In scope**
 - Auth token (Sanctum), user admin/operator/crew.
@@ -98,12 +98,11 @@ Tabel bawaan Laravel (`name`, `email`, `password`) + tabel Spatie (`roles`, `per
 | :--- | :--- | :--- |
 | id | bigint | PK |
 | name | string(100) | |
-| type | string | `driver` / `kondektur` |
 | nik | string(16), nullable | unik |
 | phone | string(30), nullable | |
-| sim_number | string(30), nullable | wajib jika `type=driver` |
-| sim_type | string(10), nullable | A / B1 / B2 / C; wajib jika driver |
-| sim_expires_at | date, nullable | wajib jika driver |
+| sim_number | string(30), nullable | inventaris opsional; tidak wajib saat penugasan |
+| sim_type | string(10), nullable | A / B1 / B2 / C; opsional di master |
+| sim_expires_at | date, nullable | opsional di master |
 | address | text, nullable | |
 | status | string | `active` / `inactive`, default `active` |
 | timestamps | | |
@@ -119,8 +118,8 @@ Tabel bawaan Laravel (`name`, `email`, `password`) + tabel Spatie (`roles`, `per
 | status | string | `ready` / `in_use` / `maintenance` / `off` / `booked`, default `ready` |
 | departure_time | time, nullable | jam/trip |
 | destination | string(150), nullable | tujuan pemakaian |
-| driver_id | FK crews, nullable | harus crew `driver` |
-| kondektur_id | FK crews, nullable | harus crew `kondektur` |
+| driver_id | FK crews, nullable | crew aktif; SIM tidak wajib |
+| kondektur_id | FK crews, nullable | crew aktif |
 | notes | text, nullable | alasan/keluhan |
 | timestamps | | |
 
@@ -138,7 +137,7 @@ Constraint & index:
 | customer_phone | string(30) | wajib |
 | customer_email | string(100), nullable | |
 | customer_address | text, nullable | |
-| marketing_id | FK crews | wajib; crew aktif tipe apa pun |
+| marketing_id | FK crews | wajib; crew aktif mana pun |
 | start_date | date | wajib |
 | end_date | date | wajib; >= start_date |
 | departure_time | time, nullable | |
@@ -158,8 +157,8 @@ Accessor: `remaining_amount`, `payment_status` (`unpaid` / `dp_paid` / `paid`).
 | id | bigint | PK |
 | booking_id | FK bookings | cascade on delete |
 | vehicle_id | FK vehicles | restrict on delete |
-| driver_id | FK crews, nullable | harus crew `driver` aktif |
-| kondektur_id | FK crews, nullable | harus crew `kondektur` aktif |
+| driver_id | FK crews, nullable | crew aktif; SIM tidak wajib |
+| kondektur_id | FK crews, nullable | crew aktif |
 | timestamps | | |
 
 Constraint: unik `(booking_id, vehicle_id)`.
@@ -233,7 +232,7 @@ Satu baris global (`CompanySetting::current()`), dibuat otomatis saat pertama di
 ### Crew
 | Method | Path | Permission |
 | :--- | :--- | :--- |
-| GET | `/crews?search=&type=&status=&per_page=` | `crews.view` |
+| GET | `/crews?q=&status=&per_page=` | `crews.view` |
 | POST | `/crews` | `crews.create` |
 | GET | `/crews/{id}` | `crews.view` |
 | PUT | `/crews/{id}` | `crews.update` |
@@ -363,9 +362,9 @@ Kendaraan tanpa record dianggap `ready` tapi `is_recorded=false`, supaya fronten
 ```
 
 Perilaku:
-- Customer disimpan inline; marketing wajib, boleh crew tipe apa pun selama aktif.
+- Customer disimpan inline; marketing wajib, boleh crew aktif mana pun.
 - Harga/DP per booking, bukan per bus; DP boleh 0 dan tidak boleh > total.
-- Driver/kondektur per bus opsional; harus tipe yang sesuai dan aktif.
+- Driver/kondektur per bus opsional; keduanya cukup crew aktif. SIM hanya inventaris opsional.
 - Satu schedule dibuat per bus per tanggal dengan status `booked` dan `booking_id`.
 - Cek bentrok bus/crew dalam transaksi; jika gagal, seluruh booking rollback.
 - Schedule `booked` tidak bisa diubah/dihapus lewat `/schedules`.
@@ -432,7 +431,7 @@ Perilaku:
 2. Kendaraan/crew tidak bisa dihapus jika sudah dipakai di jadwal (422) — menjaga histori.
 3. Role tidak bisa dihapus jika masih dipakai user (422).
 4. User tidak bisa menghapus akunnya sendiri.
-5. Crew `driver` wajib punya data SIM; `kondektur` tidak.
+5. Crew generik tanpa tipe; role ditentukan saat booking/jadwal. SIM hanya inventaris opsional, tidak menjadi syarat penugasan.
 6. Satu crew tidak boleh ditugaskan ke dua kendaraan pada tanggal yang sama.
 7. Driver dan kondektur dalam satu record jadwal tidak boleh orang yang sama.
 8. Perubahan `vehicle_id`/`schedule_date` lewat PUT tetap dicek unik.
@@ -472,12 +471,12 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Permission: crew hanya boleh GET kendaraan & jadwal (POST/PUT/DELETE 403); admin tidak bisa kelola role.
 - Tipe kendaraan: CRUD, nama unik, delete ditolak jika dipakai kendaraan.
 - Kendaraan: CRUD, validasi unik code/plate, filter search/status/tipe, delete ditolak jika ada jadwal.
-- Crew: CRUD, validasi SIM driver, filter type/status, delete ditolak jika dipakai jadwal.
+- Crew: CRUD, SIM opsional, filter status/q, `has_sim` di response, delete ditolak jika dipakai jadwal.
 - Jadwal:
   - Input satu tanggal.
   - Input rentang → jumlah row sesuai, input ulang meng-update bukan duplikat.
   - Driver/kondektur bentrok → 422 dan tidak ada row yang tersimpan (rollback).
-  - Tipe crew salah (kondektur di kolom driver) → 422.
+  - Driver/kondektur tanpa SIM diterima (SIM inventaris opsional).
   - Unique kendaraan+tanggal.
   - Daily view: kendaraan tanpa record muncul `ready` + `is_recorded=false`; record `maintenance` menimpa.
 - Lampiran: upload thumbnail & dokumen (fake Storage), thumbnail baru menggantikan lama, file non-image ditolak untuk thumbnail, PDF diterima untuk dokumen, hapus attachment menghapus file, crew read-only 403.
@@ -504,6 +503,7 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Database: SQLite untuk lokal & test, PostgreSQL untuk production. Migrasi dibuat portable; tidak ada raw SQL spesifik database.
 - File disimpan di disk `public`; `storage:link` wajib dijalankan saat deploy.
 - Thumbnail kendaraan maksimal 1; dokumen bebas jumlahnya. Crew hanya dokumen (foto SIM), tanpa foto profil.
+- Crew master generik (tanpa tipe); role driver/kondektur/marketing hanya ditentukan saat penugasan di booking atau jadwal manual. SIM opsional sebagai inventaris.
 - Gallery berbasis tabel `attachments` (bukan scan disk seperti LandingPage), jadi file di luar DB tidak muncul.
 - Thumbnail disajikan publik; dokumen lewat signed URL 30 menit. Belum ada virus scan/watermark.
 - Booking memakai customer inline (belum ada master customer), satu marketing per booking, dan satu driver + satu kondektur opsional per bus.
@@ -514,6 +514,7 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 
 - Auth Sanctum, role/permission Spatie, CRUD user & role: selesai.
 - Master tipe kendaraan, CRUD kendaraan, crew: selesai.
+- Crew master generik tanpa tipe; role driver/kondektur/marketing hanya ditentukan saat booking/jadwal; `has_sim` di crew API: selesai.
 - Jadwal single/range, daily view, aturan konflik & rollback: selesai.
 - Lampiran (thumbnail kendaraan, dokumen STNK/KIR, SIM crew) + gallery media: selesai.
 - Jadwal publik (`GET /public/schedules`) + toggle `show_crew` (`GET/PUT /settings/public-schedule`): selesai.

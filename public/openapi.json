@@ -2202,21 +2202,6 @@
                         }
                     },
                     {
-                        "name": "type",
-                        "in": "query",
-                        "schema": {
-                            "type": [
-                                "string",
-                                "null"
-                            ],
-                            "enum": [
-                                "driver",
-                                "kondektur",
-                                null
-                            ]
-                        }
-                    },
-                    {
                         "name": "status",
                         "in": "query",
                         "schema": {
@@ -2306,13 +2291,6 @@
                                         "type": "string",
                                         "maxLength": 100
                                     },
-                                    "type": {
-                                        "type": "string",
-                                        "enum": [
-                                            "driver",
-                                            "kondektur"
-                                        ]
-                                    },
                                     "nik": {
                                         "type": [
                                             "string",
@@ -2372,8 +2350,7 @@
                                     }
                                 },
                                 "required": [
-                                    "name",
-                                    "type"
+                                    "name"
                                 ]
                             }
                         }
@@ -2489,13 +2466,6 @@
                                     "name": {
                                         "type": "string",
                                         "maxLength": 100
-                                    },
-                                    "type": {
-                                        "type": "string",
-                                        "enum": [
-                                            "driver",
-                                            "kondektur"
-                                        ]
                                     },
                                     "nik": {
                                         "type": [
@@ -6066,9 +6036,6 @@
                     "name": {
                         "type": "string"
                     },
-                    "type": {
-                        "type": "string"
-                    },
                     "nik": {
                         "type": [
                             "string",
@@ -6122,12 +6089,14 @@
                             "null"
                         ],
                         "format": "date-time"
+                    },
+                    "has_sim": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
                     "id",
                     "name",
-                    "type",
                     "nik",
                     "phone",
                     "sim_number",
@@ -6136,7 +6105,8 @@
                     "address",
                     "status",
                     "created_at",
-                    "updated_at"
+                    "updated_at",
+                    "has_sim"
                 ],
                 "title": "Crew"
             },

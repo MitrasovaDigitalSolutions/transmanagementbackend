@@ -308,7 +308,6 @@ class PublicScheduleTest extends TestCase
     {
         $attributes += [
             'name' => ucfirst($type).' '.fake()->unique()->numerify('###'),
-            'type' => $type,
         ];
 
         if ($type === 'driver') {

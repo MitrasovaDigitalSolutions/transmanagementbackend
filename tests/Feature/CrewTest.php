@@ -24,7 +24,7 @@ class CrewTest extends TestCase
         $this->seed(RolePermissionSeeder::class);
     }
 
-    public function test_admin_can_crud_driver_with_sim(): void
+    public function test_admin_can_crud_crew_with_sim(): void
     {
         $this->actingAsAdmin();
 
@@ -33,7 +33,8 @@ class CrewTest extends TestCase
         $create = $this->postJson('/api/v1/crews', $payload);
         $create->assertCreated()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('data.type', 'driver');
+            ->assertJsonPath('data.has_sim', true)
+            ->assertJsonMissingPath('data.type');
 
         $crewId = $create->json('data.id');
 
@@ -45,7 +46,9 @@ class CrewTest extends TestCase
         $this->getJson("/api/v1/crews/{$crewId}")
             ->assertOk()
             ->assertJsonPath('data.id', $crewId)
-            ->assertJsonPath('data.name', $payload['name']);
+            ->assertJsonPath('data.name', $payload['name'])
+            ->assertJsonPath('data.has_sim', true)
+            ->assertJsonMissingPath('data.type');
 
         $this->putJson("/api/v1/crews/{$crewId}", ['name' => 'Budi Updated'])
             ->assertOk()
@@ -58,29 +61,17 @@ class CrewTest extends TestCase
         $this->assertDatabaseMissing('crews', ['id' => $crewId]);
     }
 
-    public function test_driver_without_sim_is_rejected(): void
-    {
-        $this->actingAsAdmin();
-
-        $payload = $this->driverPayload();
-        unset($payload['sim_number'], $payload['sim_type'], $payload['sim_expires_at']);
-
-        $this->postJson('/api/v1/crews', $payload)
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['sim_number', 'sim_type', 'sim_expires_at']);
-    }
-
-    public function test_kondektur_without_sim_is_allowed(): void
+    public function test_crew_can_be_created_without_sim(): void
     {
         $this->actingAsAdmin();
 
         $this->postJson('/api/v1/crews', [
             'name' => 'Siti',
-            'type' => 'kondektur',
             'phone' => '081200000000',
         ])->assertCreated()
-            ->assertJsonPath('data.type', 'kondektur')
-            ->assertJsonPath('data.sim_number', null);
+            ->assertJsonPath('data.sim_number', null)
+            ->assertJsonPath('data.has_sim', false)
+            ->assertJsonMissingPath('data.type');
     }
 
     public function test_nik_must_be_unique_and_sixteen_digits(): void
@@ -102,25 +93,6 @@ class CrewTest extends TestCase
         ]))->assertStatus(422)->assertJsonValidationErrors('nik');
     }
 
-    public function test_index_can_filter_by_type(): void
-    {
-        $this->actingAsAdmin();
-
-        $this->postJson('/api/v1/crews', $this->driverPayload([
-            'nik' => '1111111111111111',
-        ]))->assertCreated();
-
-        $this->postJson('/api/v1/crews', [
-            'name' => 'Kondektur Satu',
-            'type' => 'kondektur',
-        ])->assertCreated();
-
-        $this->getJson('/api/v1/crews?type=driver')
-            ->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.type', 'driver');
-    }
-
     public function test_crew_referenced_by_schedule_cannot_be_deleted(): void
     {
         $this->actingAsAdmin();
@@ -136,7 +108,6 @@ class CrewTest extends TestCase
 
         $driver = Crew::create([
             'name' => 'Budi',
-            'type' => 'driver',
             'sim_number' => 'SIM-001',
             'sim_type' => 'B1',
             'sim_expires_at' => now()->addYear()->toDateString(),
@@ -177,7 +148,6 @@ class CrewTest extends TestCase
 
         $driver = Crew::create([
             'name' => 'Budi Booking',
-            'type' => 'driver',
             'sim_number' => 'SIM-002',
             'sim_type' => 'B1',
             'sim_expires_at' => now()->addYear()->toDateString(),
@@ -185,7 +155,6 @@ class CrewTest extends TestCase
 
         $marketing = Crew::create([
             'name' => 'Siti Marketing',
-            'type' => 'kondektur',
         ]);
 
         $booking = Booking::create([
@@ -234,7 +203,6 @@ class CrewTest extends TestCase
     {
         return array_merge([
             'name' => 'Budi',
-            'type' => 'driver',
             'nik' => '1234567890123456',
             'phone' => '08123456789',
             'sim_number' => 'SIM-001',
