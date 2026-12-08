@@ -323,18 +323,20 @@ Simpan minimal 2–3 image versi terakhir sebelum prune.
 
 ---
 
-## 15. Status deploy aktual (27 Nov 2026)
+## 15. Status deploy aktual (8 Des 2026)
 
 | Item | Nilai |
 |---|---|
-| Image/commit | `ghcr.io/mitrasovadigitalsolutions/transmanagementbackend:latest` (commit `5a1b5f9`) |
+| Image/commit | `ghcr.io/mitrasovadigitalsolutions/transmanagementbackend:latest` (commit `3e87999`) |
 | Container | `transmanagement-backend-app`, Up, restart 0, OOM false |
 | Port | `8090` (publik, health dicek dari luar → 200) |
 | Direktori | `/home/ubuntu/transmanagement-backend-docker/` |
-| DB | `transmanagement_prod` / role `transmanagement`, migrasi sudah jalan |
-| Seeder | `RolePermissionSeeder` + `SuperadminSeeder` sudah dijalankan |
-| Superadmin | `admin@mitrasejatipersada.biz.id` (password hanya di `.env` server) |
-| Backup | `/home/ubuntu/backups/transmanagement/backup.sh`, cron `15 2 * * *`, uji restore OK |
+| DB | `transmanagement_prod` / role `transmanagement`, migrasi booking sudah jalan |
+| Seeder | `RolePermissionSeeder` + `SuperadminSeeder`; permission `bookings.*` sudah ditambahkan |
+| Superadmin | `admin@mitratrans.com` (password hanya di `.env` server) |
+| Crew | `crew@mitratrans.com` (role crew) |
+| Reset data | 8 Des 2026: data operasional + file kendaraan/crew dihapus; role/permission + company/public settings dipertahankan |
+| Backup | `/home/ubuntu/backups/transmanagement/backup.sh`, cron `15 2 * * *`, uji restore OK (`db-20261208-135857.dump`) |
 | Health | `http://43.157.197.42:8090/api/v1/health` → 200 |
 | Docs | `/docs`, `/openapi.json` → 200 |
 | Worker/scheduler | Tidak ada (belum dibutuhkan) |

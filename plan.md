@@ -522,7 +522,7 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Booking (`GET/POST /bookings`, `GET/PUT/DELETE /bookings/{id}`), schedule lock, customer inline, marketing wajib, multi-bus, harga/DP: selesai.
 - Seeder role + superadmin (password production wajib diisi): selesai.
 - Test: `php artisan test` → 97 passed.
-- Full reset production (sisakan akun admin/crew + role/permission + settings): belum dijalankan; menunggu backup dan konfirmasi email admin.
+- Full reset production 8 Des 2026: akun `admin@mitratrans.com` (superadmin) + `crew@mitratrans.com` (crew); kendaraan, tipe kendaraan, crew, jadwal, booking, lampiran/file dihapus; role/permission, company settings, dan public-schedule settings dipertahankan. Backup `db-20261208-135857.dump` + `storage-20261208-135857.tar.gz`; restore check OK.
 - Deviasi/penyesuaian saat implementasi:
   - Admin diberi `roles.view` agar bisa memilih role saat membuat user; CRUD role tetap hanya superadmin.
   - Hanya superadmin yang boleh memberi role `superadmin` atau mengubah/menghapus akun superadmin.
