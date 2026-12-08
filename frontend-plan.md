@@ -2,7 +2,7 @@
 
 Dokumen ini untuk frontend engineer yang mengerjakan UI TransManagement. Backend sudah live dan stabil; fokus dokumen ini adalah kontrak API, struktur layar, aturan UX, dan urutan pengerjaan.
 
-> **Perubahan booking:** backend booking (`/bookings`) sudah tersedia. Dokumen ini belum memuat detail booking; baca delta plan [frontend-booking-plan.md](frontend-booking-plan.md) untuk form customer/marketing, multi-bus, harga/DP, lock schedule, dan cancel booking.
+> **Perubahan booking:** backend booking (`/bookings`) sudah tersedia. Dokumen ini belum memuat detail booking; baca delta plan [frontend-booking-plan.md](frontend-booking-plan.md) untuk form customer/marketing, jumlah penumpang (`passenger_count`), multi-bus, harga/DP, lock schedule, dan cancel booking.
 
 - Repository backend: https://github.com/MitrasovaDigitalSolutions/transmanagementbackend
 - Backend plan: [plan.md](plan.md)
@@ -440,9 +440,10 @@ Aturan:
 
 ### 8.13 Profil Perusahaan (admin/superadmin)
 
-- Form nama perusahaan: `GET/PUT /settings/company`, body `{ "name": "PT ..." }` (wajib, maks. 150 karakter).
+- Form profil perusahaan: `GET/PUT /settings/company`, body `{ name?, bank_name?, bank_account_number?, bank_account_name?, office_address? }` (semua opsional; `name` jika dikirim wajib, maks. 150; bank_name maks. 100; bank_account_number maks. 50; bank_account_name maks. 150; office_address text).
 - Logo: `POST /settings/company/logo` multipart field `logo` (jpg/jpeg/png/webp, maks. 5 MB), hapus `DELETE /settings/company/logo`.
-- Response admin & publik: `{ name: string | null, logo_url: string | null }`. `logo_path` tidak pernah dikirim.
+- Response admin & publik: `{ name, logo_url, bank_name, bank_account_number, bank_account_name, office_address }`, semua `string | null`. `logo_path` tidak pernah dikirim.
+- Field bank & alamat kantor ditampilkan sebagai info kontak bisnis di halaman profil perusahaan dan landing page.
 - Preview logo memakai `logo_url` (URL publik); fallback ke inisial/nama jika null.
 - Endpoint publik untuk landing page: `GET /public/company`, rate limit 60/menit, bentuk response sama.
 
@@ -604,17 +605,17 @@ Catatan: `path` internal attachment tidak perlu dipakai di UI; gunakan `url`.
 | PUT | `/schedules/{id}` | `schedules.update` | Update parsial |
 | DELETE | `/schedules/{id}` | `schedules.delete` | Hapus; 422 jika terikat booking |
 | GET | `/bookings` | `bookings.view` | List booking; filter `status,from,to,q,vehicle_id,marketing_id,per_page` |
-| POST | `/bookings` | `bookings.create` | Buat booking header + multi-bus + schedule |
-| GET | `/bookings/{id}` | `bookings.view` | Detail booking + bus + schedule |
+| POST | `/bookings` | `bookings.create` | Buat booking header (termasuk `passenger_count`) + multi-bus + schedule |
+| GET | `/bookings/{id}` | `bookings.view` | Detail booking (termasuk `passenger_count`) + bus + schedule |
 | PUT | `/bookings/{id}` | `bookings.update` | Edit header; bus/tanggal/crew terkunci |
 | DELETE | `/bookings/{id}` | `bookings.delete` | Cancel seluruh booking |
 | GET | `/public/schedules` | publik | Jadwal publik; filter `date` atau `from`+`to`, `per_page` |
 | GET | `/public/vehicles` | publik | Kendaraan aktif; urut `code`, tanpa pagination |
-| GET | `/public/company` | publik | Nama + logo perusahaan untuk landing page |
+| GET | `/public/company` | publik | Nama, logo, bank, alamat kantor untuk landing page |
 | GET | `/settings/public-schedule` | `schedules.update` | Toggle `show_crew` |
 | PUT | `/settings/public-schedule` | `schedules.update` | Set `show_crew` (boolean) |
-| GET | `/settings/company` | `settings.update` | Nama + `logo_url` perusahaan |
-| PUT | `/settings/company` | `settings.update` | Ubah `name` |
+| GET | `/settings/company` | `settings.update` | Nama, `logo_url`, bank, alamat kantor |
+| PUT | `/settings/company` | `settings.update` | Ubah nama/bank/alamat (semua opsional) |
 | POST | `/settings/company/logo` | `settings.update` | Upload logo (maks. 5 MB) |
 | DELETE | `/settings/company/logo` | `settings.update` | Hapus logo |
 | GET | `/media` | `media.view` | Filter `q,category,attachable_type,per_page` |

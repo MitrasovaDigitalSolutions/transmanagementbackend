@@ -39,7 +39,7 @@ class CompanySettingTest extends TestCase
         $this->putJson('/api/v1/settings/company', ['name' => 'PT Mitra Trans'])
             ->assertOk()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('message', 'Nama perusahaan berhasil diperbarui.')
+            ->assertJsonPath('message', 'Profil perusahaan berhasil diperbarui.')
             ->assertJsonPath('data.name', 'PT Mitra Trans')
             ->assertJsonPath('data.logo_url', null);
 
@@ -123,6 +123,56 @@ class CompanySettingTest extends TestCase
         $this->putJson('/api/v1/settings/company', ['name' => str_repeat('a', 151)])
             ->assertStatus(422)
             ->assertJsonValidationErrors('name');
+    }
+
+    public function test_new_company_fields_default_to_null(): void
+    {
+        $this->getJson('/api/v1/public/company')
+            ->assertOk()
+            ->assertJsonPath('data.bank_name', null)
+            ->assertJsonPath('data.bank_account_number', null)
+            ->assertJsonPath('data.bank_account_name', null)
+            ->assertJsonPath('data.office_address', null);
+    }
+
+    public function test_admin_can_update_bank_and_office_and_public_endpoint_reflects(): void
+    {
+        $this->actingAsAdmin();
+
+        $this->putJson('/api/v1/settings/company', [
+            'bank_name' => 'BCA',
+            'bank_account_number' => '1234567890',
+            'bank_account_name' => 'PT Mitra Trans',
+            'office_address' => 'Jl. Contoh No. 1, Bandung',
+        ])->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.bank_name', 'BCA')
+            ->assertJsonPath('data.bank_account_number', '1234567890')
+            ->assertJsonPath('data.bank_account_name', 'PT Mitra Trans')
+            ->assertJsonPath('data.office_address', 'Jl. Contoh No. 1, Bandung');
+
+        $this->getJson('/api/v1/settings/company')
+            ->assertOk()
+            ->assertJsonPath('data.bank_name', 'BCA')
+            ->assertJsonPath('data.bank_account_number', '1234567890')
+            ->assertJsonPath('data.bank_account_name', 'PT Mitra Trans')
+            ->assertJsonPath('data.office_address', 'Jl. Contoh No. 1, Bandung');
+
+        $this->getJson('/api/v1/public/company')
+            ->assertOk()
+            ->assertJsonPath('data.bank_name', 'BCA')
+            ->assertJsonPath('data.bank_account_number', '1234567890')
+            ->assertJsonPath('data.bank_account_name', 'PT Mitra Trans')
+            ->assertJsonPath('data.office_address', 'Jl. Contoh No. 1, Bandung');
+    }
+
+    public function test_bank_name_longer_than_100_characters_is_rejected(): void
+    {
+        $this->actingAsAdmin();
+
+        $this->putJson('/api/v1/settings/company', ['bank_name' => str_repeat('a', 101)])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('bank_name');
     }
 
     public function test_crew_cannot_access_admin_company_endpoints(): void

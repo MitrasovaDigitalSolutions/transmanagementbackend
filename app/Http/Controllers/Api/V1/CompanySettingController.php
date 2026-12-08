@@ -23,15 +23,19 @@ class CompanySettingController extends Controller
     public function update(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:150'],
+            'name' => ['sometimes', 'required', 'string', 'max:150'],
+            'bank_name' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'bank_account_number' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'bank_account_name' => ['sometimes', 'nullable', 'string', 'max:150'],
+            'office_address' => ['sometimes', 'nullable', 'string'],
         ]);
 
         $setting = CompanySetting::current();
-        $setting->update(['name' => $validated['name']]);
+        $setting->update($validated);
 
         return response()->json([
             'success' => true,
-            'message' => 'Nama perusahaan berhasil diperbarui.',
+            'message' => 'Profil perusahaan berhasil diperbarui.',
             'data' => $this->payload($setting),
         ]);
     }
@@ -88,6 +92,10 @@ class CompanySettingController extends Controller
         return [
             'name' => $setting->name,
             'logo_url' => $setting->logo_url,
+            'bank_name' => $setting->bank_name,
+            'bank_account_number' => $setting->bank_account_number,
+            'bank_account_name' => $setting->bank_account_name,
+            'office_address' => $setting->office_address,
         ];
     }
 }

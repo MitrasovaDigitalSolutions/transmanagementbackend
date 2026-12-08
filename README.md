@@ -70,8 +70,8 @@ Base URL: `/api/v1`. Kirim header `Authorization: Bearer <token>` untuk endpoint
 | Jadwal publik | `GET /public/schedules` (publik, throttle 60/menit) |
 | Kendaraan publik | `GET /public/vehicles` (publik, throttle 60/menit) |
 | Pengaturan | `GET/PUT /settings/public-schedule` (tampilkan/sembunyikan crew di jadwal publik) |
-| Profil perusahaan | `GET/PUT /settings/company`, `POST/DELETE /settings/company/logo` (nama + logo) |
-| Profil perusahaan publik | `GET /public/company` (publik, throttle 60/menit) |
+| Profil perusahaan | `GET/PUT /settings/company`, `POST/DELETE /settings/company/logo` (nama, logo, bank, alamat kantor) |
+| Profil perusahaan publik | `GET /public/company` (publik, throttle 60/menit; nama, logo, bank, alamat kantor) |
 | User | `GET/POST /users`, `GET/PUT/DELETE /users/{id}` |
 | Role | `GET/POST /roles`, `GET/PUT/DELETE /roles/{id}`, `GET /permissions` |
 | Media | `GET /media`, `PUT /media/{id}`, `POST /media/{id}/replace`, `DELETE /media/{id}` |
@@ -126,11 +126,12 @@ Hanya superadmin yang bisa memberi role `superadmin` atau mengubah/menghapus aku
 ## Booking
 
 - Satu booking punya customer inline, satu marketing (crew aktif mana pun), banyak bus, satu total harga, dan satu DP.
+- `passenger_count` opsional (integer >= 1) untuk jumlah penumpang; tidak memengaruhi lock/rebuild schedule.
 - Tiap bus punya driver dan kondektur **opsional**; keduanya cukup crew aktif, SIM tidak wajib.
 - `POST /bookings` membuat satu schedule per bus per tanggal dengan status `booked`; semua dicek dalam satu transaksi.
 - Jika bus/crew bentrok, seluruh booking rollback (tidak ada partial).
 - Schedule `booked` tidak bisa diubah/dihapus lewat `/schedules`; cancel lewat `DELETE /bookings/{id}`.
-- `PUT /bookings/{id}` bisa mengubah customer/marketing/harga/DP/jam/tujuan/catatan sekaligus tanggal, bus, dan crew per bus (berlaku untuk semua tanggal). Reschedule/rebuild schedule dilakukan atomik tanpa cancel/rebook; konflik membalas 422 dan me-rollback ke data lama.
+- `PUT /bookings/{id}` bisa mengubah customer/marketing/harga/DP/jam/tujuan/catatan/jumlah penumpang sekaligus tanggal, bus, dan crew per bus (berlaku untuk semua tanggal). Reschedule/rebuild schedule dilakukan atomik tanpa cancel/rebook; konflik membalas 422 dan me-rollback ke data lama.
 - DP boleh 0. `payment_status`: `unpaid` (DP 0), `dp_paid`, atau `paid`.
 - Customer, harga, DP, dan marketing tidak pernah dikirim ke endpoint publik.
 - Kontrak frontend: [frontend-booking-plan.md](frontend-booking-plan.md).

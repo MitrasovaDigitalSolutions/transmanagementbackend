@@ -3,7 +3,7 @@
 Dokumen ini adalah **delta plan** untuk frontend engineer. Dokumen utama tetap
 [frontend-plan.md](frontend-plan.md); fokus di sini hanya perubahan untuk fitur booking.
 
-Status backend: **implemented, 105 test hijau**. Base URL production:
+Status backend: **implemented, 111 test hijau**. Base URL production:
 `http://43.157.197.42:8090/api/v1`.
 
 ## 1. Konsep
@@ -63,6 +63,7 @@ interface Booking {
   end_date: string;                // "2026-12-12"
   departure_time: string | null;   // "08:00"
   destination: string | null;
+  passenger_count: number | null;  // jumlah penumpang, >= 1
   total_price: number;             // rupiah bulat
   dp_amount: number;
   remaining_amount: number;
@@ -98,6 +99,7 @@ Catatan:
 - Tanggal booking memakai `YYYY-MM-DD`.
 - `departure_time` memakai `HH:mm` atau null.
 - Harga/DP integer rupiah; jangan pakai float.
+- `passenger_count` integer >= 1 atau null; tidak memengaruhi jumlah schedule.
 - `marketing` boleh crew aktif mana pun.
 
 ## 5. API booking
@@ -148,6 +150,7 @@ Response:
     "end_date": "2026-12-12",
     "departure_time": "08:00",
     "destination": "Bandung",
+    "passenger_count": 35,
     "total_price": 5000000,
     "dp_amount": 1000000,
     "remaining_amount": 4000000,
@@ -192,6 +195,7 @@ Response:
   "end_date": "2026-12-12",
   "departure_time": "08:00",
   "destination": "Bandung",
+  "passenger_count": 35,
   "total_price": 5000000,
   "dp_amount": 1000000,
   "notes": "Trip keluarga",
@@ -207,6 +211,7 @@ Validasi penting:
 - `marketing_id` wajib, crew aktif, tanpa tipe khusus.
 - `start_date`, `end_date` wajib; `end_date >= start_date`.
 - `total_price` wajib integer >= 0.
+- `passenger_count` opsional, integer >= 1.
 - `dp_amount` opsional, default 0, tidak boleh melebihi `total_price`.
 - `vehicles` minimal 1; `vehicle_id` tidak boleh duplikat dan harus aktif.
 - `driver_id` opsional, cukup crew aktif; SIM tidak wajib (`has_sim` hanya informasi).
@@ -226,6 +231,7 @@ Boleh dikirim:
 - `marketing_id`
 - `start_date`, `end_date`
 - `departure_time`, `destination`, `notes`
+- `passenger_count`: integer >= 1 atau null
 - `total_price`, `dp_amount`
 - `vehicles`: array `{ vehicle_id, driver_id?, kondektur_id? }` (validasi sama dengan create)
 
@@ -273,6 +279,7 @@ Urutan field yang disarankan:
    - Tanggal selesai (wajib; default sama dengan tanggal mulai)
    - Jam berangkat (opsional)
    - Tujuan (opsional)
+   - Jumlah penumpang (opsional; integer >= 1, boleh kosong/null)
 4. **Bus**
    - Tombol tambah bus; setiap baris:
      - kendaraan (wajib, hanya `active`)
@@ -302,6 +309,7 @@ Tampilkan:
 - Badge status booking (`confirmed`/`cancelled`) dan payment status.
 - Customer + marketing.
 - Tanggal, jam, tujuan.
+- Jumlah penumpang (`passenger_count`, null jika tidak diisi).
 - Total, DP, sisa.
 - Daftar bus + driver/kondektur + thumbnail.
 - Daftar schedule yang dihasilkan (tanggal + status).
@@ -365,6 +373,7 @@ sebagai berhasil jika response bukan `201`.
 - Buat booking 1 bus tanpa driver/kondektur, DP 0.
 - Buat booking multi-bus dengan driver/kondektur berbeda.
 - DP parsial dan DP penuh; cek badge/payment status.
+- Buat/edit booking dengan `passenger_count`; nilai 0 atau negatif ditolak 422.
 - Customer/marketing wajib; marketing dari crew aktif mana pun.
 - Duplikat bus dan crew bentrok.
 - Edit header, tanggal, bus, dan crew per bus berhasil; crew satu bus berlaku semua tanggal.

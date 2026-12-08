@@ -636,6 +636,69 @@ class BookingTest extends TestCase
         $this->getJson('/api/v1/bookings')->assertForbidden();
     }
 
+    public function test_create_booking_persists_passenger_count(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('kondektur');
+
+        $this->postJson('/api/v1/bookings', $this->payload([
+            'marketing_id' => $marketing->id,
+            'passenger_count' => 35,
+            'vehicles' => [['vehicle_id' => $vehicle->id]],
+        ]))->assertCreated()
+            ->assertJsonPath('data.passenger_count', 35);
+
+        $this->assertDatabaseHas('bookings', [
+            'passenger_count' => 35,
+        ]);
+    }
+
+    public function test_update_booking_passenger_count(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('kondektur');
+
+        $booking = $this->createBooking($marketing, $vehicle);
+        $this->assertNull($booking->passenger_count);
+
+        $this->putJson("/api/v1/bookings/{$booking->id}", ['passenger_count' => 20])
+            ->assertOk()
+            ->assertJsonPath('data.passenger_count', 20);
+
+        $this->assertDatabaseHas('bookings', [
+            'id' => $booking->id,
+            'passenger_count' => 20,
+        ]);
+    }
+
+    public function test_passenger_count_must_be_at_least_one(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('kondektur');
+
+        foreach ([0, -1] as $invalid) {
+            $this->postJson('/api/v1/bookings', $this->payload([
+                'marketing_id' => $marketing->id,
+                'passenger_count' => $invalid,
+                'vehicles' => [['vehicle_id' => $vehicle->id]],
+            ]))->assertStatus(422)->assertJsonValidationErrors('passenger_count');
+        }
+
+        $this->assertDatabaseCount('bookings', 0);
+
+        $booking = $this->createBooking($marketing, $vehicle);
+
+        $this->putJson("/api/v1/bookings/{$booking->id}", ['passenger_count' => 0])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('passenger_count');
+    }
+
     private function createBooking(Crew $marketing, Vehicle $vehicle, array $overrides = []): Booking
     {
         $this->postJson('/api/v1/bookings', $this->payload(array_merge([

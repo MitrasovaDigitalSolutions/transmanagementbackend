@@ -21,6 +21,7 @@ class Booking extends Model
         'end_date',
         'departure_time',
         'destination',
+        'passenger_count',
         'total_price',
         'dp_amount',
         'status',
@@ -35,6 +36,7 @@ class Booking extends Model
         return [
             'start_date' => 'date',
             'end_date' => 'date',
+            'passenger_count' => 'integer',
             'total_price' => 'integer',
             'dp_amount' => 'integer',
         ];

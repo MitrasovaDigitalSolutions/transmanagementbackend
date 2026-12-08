@@ -10,6 +10,10 @@ class CompanySetting extends Model
     protected $fillable = [
         'name',
         'logo_path',
+        'bank_name',
+        'bank_account_number',
+        'bank_account_name',
+        'office_address',
     ];
 
     protected $hidden = [

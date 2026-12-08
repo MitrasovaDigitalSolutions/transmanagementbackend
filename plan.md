@@ -1,6 +1,6 @@
 # TransManagement — Rencana Backend Manajemen Armada
 
-Status: **implementasi selesai (M1-M5)** - 105 test hijau. Catatan operasional ada di bagian 11.
+Status: **implementasi selesai (M1-M5)** - 111 test hijau. Catatan operasional ada di bagian 11.
 
 ## 1. Tujuan & Scope
 
@@ -142,6 +142,7 @@ Constraint & index:
 | end_date | date | wajib; >= start_date |
 | departure_time | time, nullable | |
 | destination | string(150), nullable | |
+| passenger_count | unsignedInteger, nullable | jumlah penumpang; >= 1 |
 | total_price | unsignedBigInteger | rupiah bulat |
 | dp_amount | unsignedBigInteger | default 0; <= total_price |
 | status | string | `confirmed` / `cancelled` |
@@ -198,9 +199,13 @@ Satu baris global (`PublicScheduleSetting::current()`), dibuat otomatis saat per
 | id | bigint | PK |
 | name | string(150), nullable | nama perusahaan |
 | logo_path | string, nullable | path logo di disk `public` |
+| bank_name | string(100), nullable | nama bank |
+| bank_account_number | string(50), nullable | nomor rekening |
+| bank_account_name | string(150), nullable | nama pemilik rekening |
+| office_address | text, nullable | alamat kantor |
 | timestamps | | |
 
-Satu baris global (`CompanySetting::current()`), dibuat otomatis saat pertama diakses. `logo_path` selalu hidden dan diganti `logo_url` di response.
+Satu baris global (`CompanySetting::current()`), dibuat otomatis saat pertama diakses. `logo_path` selalu hidden dan diganti `logo_url` di response. `bank_name`, `bank_account_number`, `bank_account_name`, dan `office_address` adalah info kontak bisnis (bukan rahasia), ikut dikirim di endpoint publik.
 
 ## 5. API Endpoints
 
@@ -351,6 +356,7 @@ Kendaraan tanpa record dianggap `ready` tapi `is_recorded=false`, supaya fronten
   "end_date": "2026-12-12",
   "departure_time": "08:00",
   "destination": "Bandung",
+  "passenger_count": 35,
   "total_price": 5000000,
   "dp_amount": 1000000,
   "notes": "Trip keluarga",
@@ -363,6 +369,7 @@ Kendaraan tanpa record dianggap `ready` tapi `is_recorded=false`, supaya fronten
 
 Perilaku:
 - Customer disimpan inline; marketing wajib, boleh crew aktif mana pun.
+- `passenger_count` opsional (integer >= 1), ikut di response booking dan tidak memengaruhi lock/rebuild schedule.
 - Harga/DP per booking, bukan per bus; DP boleh 0 dan tidak boleh > total.
 - Driver/kondektur per bus opsional; keduanya cukup crew aktif. SIM hanya inventaris opsional.
 - Satu schedule dibuat per bus per tanggal dengan status `booked` dan `booking_id`.
@@ -397,13 +404,14 @@ Perilaku:
 ### Profil Perusahaan
 | Method | Path | Permission | Fungsi |
 | :--- | :--- | :--- | :--- |
-| GET | `/settings/company` | `settings.update` | Baca nama + logo perusahaan |
-| PUT | `/settings/company` | `settings.update` | Ubah `name` (wajib, maks. 150) |
+| GET | `/settings/company` | `settings.update` | Baca nama, logo, bank, alamat kantor |
+| PUT | `/settings/company` | `settings.update` | Ubah `name`/`bank_name`/`bank_account_number`/`bank_account_name`/`office_address` (semua opsional) |
 | POST | `/settings/company/logo` | `settings.update` | Upload logo (multipart `logo`) |
 | DELETE | `/settings/company/logo` | `settings.update` | Hapus logo |
-| GET | `/public/company` | publik (throttle 60/menit) | Nama + logo untuk landing page |
+| GET | `/public/company` | publik (throttle 60/menit) | Nama, logo, bank, alamat kantor untuk landing page |
 
-- Response admin & publik hanya memuat `name` dan `logo_url`; `logo_path` tidak pernah dikirim.
+- Response admin & publik memuat `name`, `logo_url`, `bank_name`, `bank_account_number`, `bank_account_name`, `office_address`; `logo_path` tidak pernah dikirim.
+- `PUT` menerima field mana pun (semua `sometimes`): `name` (jika ada wajib, maks. 150), `bank_name` (maks. 100), `bank_account_number` (maks. 50), `bank_account_name` (maks. 150), `office_address` (text). Nullable.
 - Logo: jpg/jpeg/png/webp, maks. 5 MB, disimpan di `storage/app/public/company`. Upload baru menghapus file lama.
 - Hapus logo menghapus file fisik dan mengosongkan `logo_path`.
 
@@ -519,10 +527,10 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Lampiran (thumbnail kendaraan, dokumen STNK/KIR, SIM crew) + gallery media: selesai.
 - Jadwal publik (`GET /public/schedules`) + toggle `show_crew` (`GET/PUT /settings/public-schedule`): selesai.
 - Kendaraan publik (`GET /public/vehicles`): selesai.
-- Profil perusahaan (`GET/PUT /settings/company`, `POST/DELETE /settings/company/logo`, `GET /public/company`): selesai.
-- Booking (`GET/POST /bookings`, `GET/PUT/DELETE /bookings/{id}`), schedule lock, customer inline, marketing wajib, multi-bus, harga/DP, edit tanggal/bus/crew atomik: selesai.
+- Profil perusahaan (`GET/PUT /settings/company`, `POST/DELETE /settings/company/logo`, `GET /public/company`), termasuk bank & alamat kantor: selesai.
+- Booking (`GET/POST /bookings`, `GET/PUT/DELETE /bookings/{id}`), schedule lock, customer inline, marketing wajib, multi-bus, harga/DP, `passenger_count`, edit tanggal/bus/crew atomik: selesai.
 - Seeder role + superadmin (password production wajib diisi): selesai.
-- Test: `php artisan test` → 105 passed.
+- Test: `php artisan test` → 111 passed.
 - Full reset production 8 Des 2026: akun `admin@mitratrans.com` (superadmin) + `crew@mitratrans.com` (crew); kendaraan, tipe kendaraan, crew, jadwal, booking, lampiran/file dihapus; role/permission, company settings, dan public-schedule settings dipertahankan. Backup `db-20261208-135857.dump` + `storage-20261208-135857.tar.gz`; restore check OK.
 - Deviasi/penyesuaian saat implementasi:
   - Admin diberi `roles.view` agar bisa memilih role saat membuat user; CRUD role tetap hanya superadmin.

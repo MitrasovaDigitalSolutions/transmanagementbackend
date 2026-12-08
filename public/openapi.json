@@ -603,6 +603,12 @@
                                                             "null"
                                                         ]
                                                     },
+                                                    "passenger_count": {
+                                                        "type": [
+                                                            "integer",
+                                                            "null"
+                                                        ]
+                                                    },
                                                     "total_price": {
                                                         "type": "integer"
                                                     },
@@ -746,6 +752,7 @@
                                                     "end_date",
                                                     "departure_time",
                                                     "destination",
+                                                    "passenger_count",
                                                     "total_price",
                                                     "dp_amount",
                                                     "remaining_amount",
@@ -855,6 +862,13 @@
                                             "null"
                                         ],
                                         "maxLength": 150
+                                    },
+                                    "passenger_count": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "minimum": 1
                                     },
                                     "total_price": {
                                         "type": "integer",
@@ -990,6 +1004,12 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "passenger_count": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "total_price": {
                                                     "type": "integer"
                                                 },
@@ -1133,6 +1153,7 @@
                                                 "end_date",
                                                 "departure_time",
                                                 "destination",
+                                                "passenger_count",
                                                 "total_price",
                                                 "dp_amount",
                                                 "remaining_amount",
@@ -1250,6 +1271,12 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "passenger_count": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "total_price": {
                                                     "type": "integer"
                                                 },
@@ -1393,6 +1420,7 @@
                                                 "end_date",
                                                 "departure_time",
                                                 "destination",
+                                                "passenger_count",
                                                 "total_price",
                                                 "dp_amount",
                                                 "remaining_amount",
@@ -1487,6 +1515,13 @@
                                             "null"
                                         ],
                                         "maxLength": 150
+                                    },
+                                    "passenger_count": {
+                                        "type": [
+                                            "integer",
+                                            "null"
+                                        ],
+                                        "minimum": 1
                                     },
                                     "total_price": {
                                         "type": "integer",
@@ -1613,6 +1648,12 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "passenger_count": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "total_price": {
                                                     "type": "integer"
                                                 },
@@ -1756,6 +1797,7 @@
                                                 "end_date",
                                                 "departure_time",
                                                 "destination",
+                                                "passenger_count",
                                                 "total_price",
                                                 "dp_amount",
                                                 "remaining_amount",
@@ -1887,11 +1929,39 @@
                                                 },
                                                 "logo_url": {
                                                     "type": "null"
+                                                },
+                                                "bank_name": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "bank_account_number": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "bank_account_name": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "office_address": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [
                                                 "name",
-                                                "logo_url"
+                                                "logo_url",
+                                                "bank_name",
+                                                "bank_account_number",
+                                                "bank_account_name",
+                                                "office_address"
                                             ]
                                         }
                                     },
@@ -1954,11 +2024,39 @@
                                                 },
                                                 "logo_url": {
                                                     "type": "null"
+                                                },
+                                                "bank_name": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "bank_account_number": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "bank_account_name": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "office_address": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [
                                                 "name",
-                                                "logo_url"
+                                                "logo_url",
+                                                "bank_name",
+                                                "bank_account_number",
+                                                "bank_account_name",
+                                                "office_address"
                                             ]
                                         }
                                     },
@@ -1981,7 +2079,6 @@
                     "CompanySetting"
                 ],
                 "requestBody": {
-                    "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
@@ -1990,11 +2087,35 @@
                                     "name": {
                                         "type": "string",
                                         "maxLength": 150
+                                    },
+                                    "bank_name": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 100
+                                    },
+                                    "bank_account_number": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 50
+                                    },
+                                    "bank_account_name": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 150
+                                    },
+                                    "office_address": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ]
                                     }
-                                },
-                                "required": [
-                                    "name"
-                                ]
+                                }
                             }
                         }
                     }
@@ -2025,11 +2146,39 @@
                                                 },
                                                 "logo_url": {
                                                     "type": "null"
+                                                },
+                                                "bank_name": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "bank_account_number": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "bank_account_name": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "office_address": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [
                                                 "name",
-                                                "logo_url"
+                                                "logo_url",
+                                                "bank_name",
+                                                "bank_account_number",
+                                                "bank_account_name",
+                                                "office_address"
                                             ]
                                         }
                                     },
@@ -2104,11 +2253,39 @@
                                                 },
                                                 "logo_url": {
                                                     "type": "null"
+                                                },
+                                                "bank_name": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "bank_account_number": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "bank_account_name": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "office_address": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [
                                                 "name",
-                                                "logo_url"
+                                                "logo_url",
+                                                "bank_name",
+                                                "bank_account_number",
+                                                "bank_account_name",
+                                                "office_address"
                                             ]
                                         }
                                     },
@@ -2160,11 +2337,39 @@
                                                 },
                                                 "logo_url": {
                                                     "type": "null"
+                                                },
+                                                "bank_name": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "bank_account_number": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "bank_account_name": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "office_address": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 }
                                             },
                                             "required": [
                                                 "name",
-                                                "logo_url"
+                                                "logo_url",
+                                                "bank_name",
+                                                "bank_account_number",
+                                                "bank_account_name",
+                                                "office_address"
                                             ]
                                         }
                                     },
