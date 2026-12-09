@@ -588,6 +588,237 @@ class BookingTest extends TestCase
             ->assertJsonPath('success', false);
     }
 
+    public function test_settle_partial_dp_marks_all_vehicles_and_booking_paid(): void
+    {
+        $this->actingAsAdmin();
+
+        $first = $this->makeVehicle('B-01');
+        $second = $this->makeVehicle('B-02');
+        $marketing = $this->makeCrew('kondektur');
+
+        $booking = $this->createBooking($marketing, $first, [
+            'vehicles' => [
+                ['vehicle_id' => $first->id, 'price' => 5000000, 'dp_amount' => 1000000],
+                ['vehicle_id' => $second->id, 'price' => 3000000, 'dp_amount' => 500000],
+            ],
+        ]);
+
+        $this->assertSame('dp_paid', $booking->payment_status);
+        $scheduleIds = Schedule::where('booking_id', $booking->id)->pluck('id')->sort()->values()->all();
+
+        $this->postJson("/api/v1/bookings/{$booking->id}/settle")
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('message', 'Booking berhasil dilunasi.')
+            ->assertJsonPath('data.id', $booking->id)
+            ->assertJsonPath('data.status', 'confirmed')
+            ->assertJsonPath('data.total_price', 8000000)
+            ->assertJsonPath('data.dp_amount', 8000000)
+            ->assertJsonPath('data.remaining_amount', 0)
+            ->assertJsonPath('data.payment_status', 'paid')
+            ->assertJsonPath('data.vehicles.0.dp_amount', 5000000)
+            ->assertJsonPath('data.vehicles.1.dp_amount', 3000000)
+            ->assertJsonCount(6, 'data.schedules');
+
+        $this->assertDatabaseHas('booking_vehicles', [
+            'booking_id' => $booking->id,
+            'vehicle_id' => $first->id,
+            'dp_amount' => 5000000,
+        ]);
+        $this->assertDatabaseHas('booking_vehicles', [
+            'booking_id' => $booking->id,
+            'vehicle_id' => $second->id,
+            'dp_amount' => 3000000,
+        ]);
+        $this->assertDatabaseHas('bookings', [
+            'id' => $booking->id,
+            'dp_amount' => 8000000,
+            'status' => 'confirmed',
+        ]);
+        $this->assertSame(
+            $scheduleIds,
+            Schedule::where('booking_id', $booking->id)->pluck('id')->sort()->values()->all()
+        );
+        $this->assertSame(6, Schedule::where('booking_id', $booking->id)->where('status', 'booked')->count());
+    }
+
+    public function test_settle_fully_paid_booking_is_idempotent(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('kondektur');
+
+        $booking = $this->createBooking($marketing, $vehicle, [
+            'vehicles' => [['vehicle_id' => $vehicle->id, 'price' => 5000000, 'dp_amount' => 5000000]],
+        ]);
+
+        $scheduleIds = Schedule::where('booking_id', $booking->id)->pluck('id')->sort()->values()->all();
+
+        $this->postJson("/api/v1/bookings/{$booking->id}/settle")
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('message', 'Booking sudah lunas.')
+            ->assertJsonPath('data.dp_amount', 5000000)
+            ->assertJsonPath('data.remaining_amount', 0)
+            ->assertJsonPath('data.payment_status', 'paid')
+            ->assertJsonPath('data.vehicles.0.dp_amount', 5000000);
+
+        $this->assertSame(
+            $scheduleIds,
+            Schedule::where('booking_id', $booking->id)->pluck('id')->sort()->values()->all()
+        );
+    }
+
+    public function test_settle_cancelled_booking_is_rejected(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('kondektur');
+
+        $booking = $this->createBooking($marketing, $vehicle);
+
+        $this->deleteJson("/api/v1/bookings/{$booking->id}")->assertOk();
+
+        $this->postJson("/api/v1/bookings/{$booking->id}/settle")
+            ->assertStatus(422)
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('message', 'Booking sudah dibatalkan.');
+    }
+
+    public function test_settle_booking_without_price_is_rejected(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('kondektur');
+
+        $booking = $this->createBooking($marketing, $vehicle, [
+            'vehicles' => [['vehicle_id' => $vehicle->id, 'price' => 0, 'dp_amount' => 0]],
+        ]);
+
+        $this->assertSame(0, $booking->total_price);
+
+        $this->postJson("/api/v1/bookings/{$booking->id}/settle")
+            ->assertStatus(422)
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('message', 'Harga armada belum diisi.');
+
+        $this->assertDatabaseHas('bookings', ['id' => $booking->id, 'dp_amount' => 0]);
+    }
+
+    public function test_crew_cannot_settle_booking(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('kondektur');
+
+        $booking = $this->createBooking($marketing, $vehicle, [
+            'vehicles' => [['vehicle_id' => $vehicle->id, 'price' => 5000000, 'dp_amount' => 1000000]],
+        ]);
+
+        $this->actingAsCrew();
+
+        $this->postJson("/api/v1/bookings/{$booking->id}/settle")->assertForbidden();
+
+        $this->assertDatabaseHas('bookings', ['id' => $booking->id, 'dp_amount' => 1000000]);
+    }
+
+    public function test_bulk_settle_settles_multiple_and_counts_already_paid(): void
+    {
+        $this->actingAsAdmin();
+
+        $marketing = $this->makeCrew('kondektur');
+        $first = $this->makeVehicle('B-01');
+        $second = $this->makeVehicle('B-02');
+        $third = $this->makeVehicle('B-03');
+
+        $bookingA = $this->createBooking($marketing, $first, [
+            'vehicles' => [['vehicle_id' => $first->id, 'price' => 5000000, 'dp_amount' => 1000000]],
+        ]);
+        $bookingB = $this->createBooking($marketing, $second, [
+            'vehicles' => [['vehicle_id' => $second->id, 'price' => 3000000, 'dp_amount' => 0]],
+        ]);
+        $bookingC = $this->createBooking($marketing, $third, [
+            'vehicles' => [['vehicle_id' => $third->id, 'price' => 2000000, 'dp_amount' => 2000000]],
+        ]);
+
+        $this->postJson('/api/v1/bookings/bulk-settle', [
+            'booking_ids' => [$bookingA->id, $bookingB->id, $bookingC->id],
+        ])->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('message', '2 booking berhasil dilunasi.')
+            ->assertJsonPath('meta.settled', 2)
+            ->assertJsonPath('meta.already_paid', 1)
+            ->assertJsonCount(3, 'data');
+
+        $this->assertSame(5000000, $bookingA->fresh()->dp_amount);
+        $this->assertSame(3000000, $bookingB->fresh()->dp_amount);
+        $this->assertSame('paid', $bookingA->fresh()->payment_status);
+        $this->assertSame('paid', $bookingB->fresh()->payment_status);
+        $this->assertDatabaseHas('booking_vehicles', [
+            'booking_id' => $bookingA->id,
+            'dp_amount' => 5000000,
+        ]);
+        $this->assertDatabaseHas('booking_vehicles', [
+            'booking_id' => $bookingB->id,
+            'dp_amount' => 3000000,
+        ]);
+    }
+
+    public function test_bulk_settle_is_atomic_when_one_booking_is_invalid(): void
+    {
+        $this->actingAsAdmin();
+
+        $marketing = $this->makeCrew('kondektur');
+        $first = $this->makeVehicle('B-01');
+        $second = $this->makeVehicle('B-02');
+
+        $valid = $this->createBooking($marketing, $first, [
+            'vehicles' => [['vehicle_id' => $first->id, 'price' => 5000000, 'dp_amount' => 1000000]],
+        ]);
+        $cancelled = $this->createBooking($marketing, $second, [
+            'vehicles' => [['vehicle_id' => $second->id, 'price' => 3000000, 'dp_amount' => 0]],
+        ]);
+        $cancelled->update(['status' => 'cancelled']);
+
+        $this->postJson('/api/v1/bookings/bulk-settle', [
+            'booking_ids' => [$valid->id, $cancelled->id],
+        ])->assertStatus(422)
+            ->assertJsonPath('success', false);
+
+        $this->assertSame(1000000, $valid->fresh()->dp_amount);
+        $this->assertSame('dp_paid', $valid->fresh()->payment_status);
+        $this->assertDatabaseHas('booking_vehicles', [
+            'booking_id' => $valid->id,
+            'dp_amount' => 1000000,
+        ]);
+    }
+
+    public function test_bulk_settle_validation_and_permission(): void
+    {
+        $this->actingAsAdmin();
+
+        $this->postJson('/api/v1/bookings/bulk-settle', [])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('booking_ids');
+
+        $this->postJson('/api/v1/bookings/bulk-settle', ['booking_ids' => [999999]])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('booking_ids.0');
+
+        $this->postJson('/api/v1/bookings/bulk-settle', ['booking_ids' => [1, 1]])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('booking_ids.1');
+
+        $this->actingAsCrew();
+
+        $this->postJson('/api/v1/bookings/bulk-settle', ['booking_ids' => [1]])
+            ->assertForbidden();
+    }
+
     public function test_index_filters_and_paginates_bookings(): void
     {
         $this->actingAsAdmin();

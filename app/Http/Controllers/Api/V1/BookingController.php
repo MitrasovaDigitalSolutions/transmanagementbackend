@@ -242,6 +242,106 @@ class BookingController extends Controller
         return Pdf::loadView('pdf.kwitansi', $data)->download($filename);
     }
 
+    public function settle(Booking $booking): JsonResponse
+    {
+        if ($booking->status === 'cancelled') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Booking sudah dibatalkan.',
+            ], 422);
+        }
+
+        if ((int) $booking->total_price <= 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Harga armada belum diisi.',
+            ], 422);
+        }
+
+        if ($booking->payment_status === 'paid') {
+            return response()->json([
+                'success' => true,
+                'message' => 'Booking sudah lunas.',
+                'data' => $this->format($booking),
+            ]);
+        }
+
+        DB::transaction(function () use ($booking) {
+            foreach ($booking->vehicles as $bookingVehicle) {
+                $bookingVehicle->update(['dp_amount' => (int) $bookingVehicle->price]);
+            }
+
+            $booking->update(['dp_amount' => (int) $booking->total_price]);
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Booking berhasil dilunasi.',
+            'data' => $this->format($booking->fresh()),
+        ]);
+    }
+
+    public function bulkSettle(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'booking_ids' => ['required', 'array', 'min:1', 'max:100'],
+            'booking_ids.*' => ['integer', 'distinct', 'exists:bookings,id'],
+        ]);
+
+        $bookings = Booking::query()
+            ->with('vehicles')
+            ->whereIn('id', $validated['booking_ids'])
+            ->get();
+
+        $settled = 0;
+        $alreadyPaid = 0;
+
+        DB::transaction(function () use ($bookings, &$settled, &$alreadyPaid) {
+            foreach ($bookings as $booking) {
+                if ($booking->status === 'cancelled') {
+                    throw ValidationException::withMessages([
+                        'booking_ids' => "Booking {$booking->booking_code} sudah dibatalkan.",
+                    ]);
+                }
+
+                if ((int) $booking->total_price <= 0) {
+                    throw ValidationException::withMessages([
+                        'booking_ids' => "Harga armada booking {$booking->booking_code} belum diisi.",
+                    ]);
+                }
+
+                if ($booking->payment_status === 'paid') {
+                    $alreadyPaid++;
+
+                    continue;
+                }
+
+                foreach ($booking->vehicles as $bookingVehicle) {
+                    $bookingVehicle->update(['dp_amount' => (int) $bookingVehicle->price]);
+                }
+
+                $booking->update(['dp_amount' => (int) $booking->total_price]);
+                $settled++;
+            }
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => $settled > 0
+                ? "{$settled} booking berhasil dilunasi."
+                : 'Semua booking sudah lunas.',
+            'data' => $bookings->map(fn (Booking $booking) => [
+                'id' => $booking->id,
+                'booking_code' => $booking->booking_code,
+                'payment_status' => $booking->fresh()->payment_status,
+            ])->values(),
+            'meta' => [
+                'settled' => $settled,
+                'already_paid' => $alreadyPaid,
+            ],
+        ]);
+    }
+
     public function update(Request $request, Booking $booking): JsonResponse
     {
         if ($booking->status === 'cancelled') {

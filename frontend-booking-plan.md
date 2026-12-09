@@ -3,7 +3,7 @@
 Dokumen ini adalah **delta plan** untuk frontend engineer. Dokumen utama tetap
 [frontend-plan.md](frontend-plan.md); fokus di sini hanya perubahan untuk fitur booking.
 
-Status backend: **implemented, 138 test hijau**. Base URL production:
+Status backend: **implemented, 146 test hijau**. Base URL production:
 `http://43.157.197.42:8090/api/v1`.
 
 ## 1. Konsep
@@ -32,6 +32,9 @@ Status backend: **implemented, 138 test hijau**. Base URL production:
 
 Crew hanya bisa melihat jadwal. Schedule yang sudah terikat booking tidak bisa
 diubah/dihapus oleh siapa pun lewat endpoint schedule.
+
+Tandai lunas (`POST /bookings/{id}/settle`) memakai permission `bookings.update`;
+tidak ada permission baru.
 
 ## 3. Halaman dan navigasi
 
@@ -283,7 +286,47 @@ Response:
 { "success": true, "message": "Booking berhasil dibatalkan." }
 ```
 
-### 5.6 Kwitansi & SPJ (JSON & PDF)
+### 5.6 Tandai Lunas (Pelunasan)
+
+`POST /bookings/{id}/settle` — permission `bookings.update`; crew `403`.
+
+Tombol **Tandai Lunas** di detail booking (muncul saat `payment_status` belum `paid` dan booking `confirmed`).
+
+- Tanpa body.
+- Sukses `200`: `message: "Booking berhasil dilunasi."`, `data` = detail booking (bentuk sama dengan `GET /bookings/{id}`) dengan `payment_status: "paid"`, `remaining_amount: 0`, dan `dp_amount` tiap bus = `price`-nya.
+- Booking sudah `paid`: tetap `200`, `message: "Booking sudah lunas."` (idempoten; aman diklik ulang).
+- Booking `cancelled`: `422` `"Booking sudah dibatalkan."`
+- Booking tanpa harga (`total_price <= 0`): `422` `"Harga armada belum diisi."`
+- Schedule dan status booking tidak berubah.
+
+UX: konfirmasi dulu ("Tandai booking ini lunas? DP semua bus akan diisi penuh."), lalu setelah sukses invalidate cache/detail + list booking dan tampilkan badge `paid`.
+
+### 5.6.1 Bulk Tandai Lunas
+
+`POST /bookings/bulk-settle` — permission `bookings.update`; crew `403`.
+
+Body:
+```json
+{ "booking_ids": [12, 13, 14] }
+```
+
+Aturan:
+- maksimal 100 ID, unik, harus ada.
+- Booking `paid` dilewati; booking `cancelled` atau `total_price <= 0` membuat seluruh proses rollback `422`.
+- Response:
+```json
+{
+  "success": true,
+  "message": "2 booking berhasil dilunasi.",
+  "data": [{ "id": 12, "booking_code": "BK-...", "payment_status": "paid" }],
+  "meta": { "settled": 2, "already_paid": 1 }
+}
+```
+- Jika semua sudah paid: `message: "Semua booking sudah lunas."`, `meta.settled=0`.
+
+UI: checkbox di list booking, tombol **Tandai Lunas** untuk selected rows, konfirmasi jumlah booking, lalu invalidate list/detail. Tampilkan error 422 jika ada booking cancelled/tanpa harga.
+
+### 5.7 Kwitansi & SPJ (JSON & PDF)
 
 Keduanya butuh permission `bookings.view`; crew mendapat `403`. Tidak mengubah schedule.
 
@@ -397,7 +440,7 @@ Tampilkan:
 - Daftar bus + harga dan DP per bus + driver/kondektur + thumbnail.
 - Daftar fasilitas booking (`facilities`), kosongkan state jika tidak ada.
 - Daftar schedule yang dihasilkan sebagai timeline (tanggal + status, urut `schedule_date`), plus tombol cetak SPJ per bus.
-- Tombol Edit (header + tanggal/bus/harga/DP/crew), Cancel (konfirmasi), dan link ke jadwal per bus.
+- Tombol Edit (header + tanggal/bus/harga/DP/crew), Tandai Lunas (jika belum `paid`, konfirmasi lalu `POST /bookings/{id}/settle`), Cancel (konfirmasi), dan link ke jadwal per bus.
 
 Edit:
 - Form edit bisa mengirim field header, tanggal, `vehicles` (bus + harga + DP + driver/kondektur per bus), dan `facility_ids` (multi-select fasilitas; kosongkan untuk menghapus semua).
@@ -459,6 +502,12 @@ sebagai berhasil jika response bukan `201`.
 - DP parsial dan DP penuh; cek badge/payment status.
 - DP per armada > harga armada ditolak 422 (`vehicles.{index}.dp_amount`).
 - Edit DP per armada; total DP dan status dihitung ulang.
+- Tandai Lunas pada booking DP parsial: semua DP bus terisi penuh, status `paid`, sisa 0, schedule tetap.
+- Tandai Lunas pada booking yang sudah `paid`: 200 idempoten ("Booking sudah lunas.").
+- Tandai Lunas booking cancelled / tanpa harga: 422 dengan pesan sesuai.
+- Bulk Tandai Lunas: pilih beberapa booking, yang paid dilewati, `meta.settled`/`already_paid` benar.
+- Bulk Tandai Lunas dengan salah satu cancelled/tanpa harga: 422 dan semua booking lain tidak berubah.
+- Bulk Tandai Lunas tanpa pilihan / ID duplikat / ID tidak ada: 422 validasi.
 - Buat/edit booking dengan `passenger_count`; nilai 0 atau negatif ditolak 422.
 - Customer/marketing wajib; marketing dari crew aktif mana pun.
 - Duplikat bus dan crew bentrok.
@@ -476,7 +525,7 @@ sebagai berhasil jika response bukan `201`.
 - Tidak ada master customer; customer disimpan inline di booking.
 - Satu marketing per booking; marketing boleh crew aktif mana pun.
 - Satu driver dan satu kondektur per bus, keduanya opsional.
-- Harga/DP integer rupiah per bus; belum ada payment gateway/riwayat pembayaran.
+- Harga/DP integer rupiah per bus; belum ada payment gateway/riwayat pembayaran. "Tandai Lunas" hanya mengisi DP penuh, bukan mencatat pembayaran.
 - Reschedule/perubahan bus/crew lewat PUT atomik; booking ID stabil, schedule ID boleh berubah. Cancel tetap seluruh booking.
 - Cancel = seluruh booking, bukan per bus.
 - Setelah full reset production, data operasional kosong; akun admin/crew dipertahankan.

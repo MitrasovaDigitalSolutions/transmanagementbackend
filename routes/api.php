@@ -89,6 +89,8 @@ Route::prefix('v1')->group(function () {
             Route::get('{booking}', [BookingController::class, 'show'])->middleware('permission:bookings.view');
             Route::get('{booking}/kwitansi', [BookingController::class, 'kwitansi'])->middleware('permission:bookings.view');
             Route::get('{booking}/kwitansi/pdf', [BookingController::class, 'kwitansiPdf'])->middleware('permission:bookings.view');
+            Route::post('bulk-settle', [BookingController::class, 'bulkSettle'])->middleware('permission:bookings.update');
+            Route::post('{booking}/settle', [BookingController::class, 'settle'])->middleware('permission:bookings.update');
             Route::put('{booking}', [BookingController::class, 'update'])->middleware('permission:bookings.update');
             Route::delete('{booking}', [BookingController::class, 'destroy'])->middleware('permission:bookings.delete');
         });

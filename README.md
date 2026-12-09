@@ -66,7 +66,7 @@ Base URL: `/api/v1`. Kirim header `Authorization: Bearer <token>` untuk endpoint
 | Lampiran | `POST /vehicles/{id}/attachments`, `POST /crews/{id}/attachments` |
 | Crew | `GET/POST /crews`, `GET/PUT/DELETE /crews/{id}` |
 | Jadwal | `GET /schedules`, `GET /schedules/daily?date=YYYY-MM-DD`, `POST /schedules`, `GET/PUT/DELETE /schedules/{id}`, `GET /schedules/{id}/spj`, `GET /schedules/{id}/spj/pdf` |
-| Booking | `GET/POST /bookings`, `GET/PUT/DELETE /bookings/{id}`, `GET /bookings/{id}/kwitansi`, `GET /bookings/{id}/kwitansi/pdf` |
+| Booking | `GET/POST /bookings`, `GET/PUT/DELETE /bookings/{id}`, `POST /bookings/{id}/settle`, `POST /bookings/bulk-settle`, `GET /bookings/{id}/kwitansi`, `GET /bookings/{id}/kwitansi/pdf` |
 | Fasilitas | `GET/POST /facilities`, `GET/PUT/DELETE /facilities/{id}` |
 | Jadwal publik | `GET /public/schedules` (publik, throttle 60/menit) |
 | Kendaraan publik | `GET /public/vehicles` (publik, throttle 60/menit) |
@@ -137,6 +137,8 @@ Hanya superadmin yang bisa memberi role `superadmin` atau mengubah/menghapus aku
 - Schedule `booked` tidak bisa diubah/dihapus lewat `/schedules`; cancel lewat `DELETE /bookings/{id}`.
 - `PUT /bookings/{id}` bisa mengubah customer/marketing/harga/DP/jam/tujuan/titik jemput/catatan/jumlah penumpang sekaligus tanggal, bus, dan crew per bus (berlaku untuk semua tanggal). Reschedule/rebuild schedule dilakukan atomik tanpa cancel/rebook; konflik membalas 422 dan me-rollback ke data lama. Jika `vehicles` dikirim, `total_price`/`dp_amount` dihitung ulang dari per bus; item tanpa `dp_amount` mempertahankan DP lama (item baru default 0).
 - DP per bus boleh 0 dan tidak boleh melebihi harga bus tersebut (error `vehicles.{index}.dp_amount`). `payment_status` dihitung dari total DP booking: `unpaid` (DP 0), `dp_paid`, atau `paid`.
+- `POST /bookings/{id}/settle` (permission `bookings.update`, crew 403) melunasi booking sekali klik: setiap `booking_vehicles.dp_amount` disetel ke `price` dan `bookings.dp_amount` ke `total_price` dalam satu transaksi, tanpa mengubah status booking maupun schedule. Booking `cancelled` atau `total_price <= 0` dibalas 422 (`Booking sudah dibatalkan.` / `Harga armada belum diisi.`); booking yang sudah `paid` tetap 200 dengan pesan `Booking sudah lunas.` Sukses normal membalas detail booking (format `show`) dengan `payment_status=paid` dan pesan `Booking berhasil dilunasi.`
+- `POST /bookings/bulk-settle` body `{ "booking_ids": [1,2] }` (maks. 100, permission `bookings.update`) melunasi banyak booking secara atomik. Booking yang sudah `paid` dilewati; jika ada booking cancelled atau tanpa harga, seluruh proses rollback 422. Response memuat `meta.settled` dan `meta.already_paid`.
 - Fasilitas dipilih per booking (bukan per bus) lewat `facility_ids` opsional di `POST`/`PUT`; hanya fasilitas `is_active` yang diterima. Response booking memuat `facilities: [{ id, name }]`. `PUT` tanpa `facility_ids` tidak mengubah fasilitas yang sudah ada.
 - Customer, harga, DP, dan marketing tidak pernah dikirim ke endpoint publik.
 - `GET /bookings` mendukung `sort=start_date|created_at` (default `start_date`) dan `direction=asc|desc` (default `desc`).
