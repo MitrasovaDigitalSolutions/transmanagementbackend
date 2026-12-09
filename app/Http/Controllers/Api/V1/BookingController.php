@@ -9,6 +9,7 @@ use App\Models\CompanySetting;
 use App\Models\Crew;
 use App\Models\Facility;
 use App\Models\Schedule;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\JsonResponse;
@@ -230,57 +231,20 @@ class BookingController extends Controller
 
     public function kwitansi(Booking $booking): JsonResponse
     {
-        $booking->load(['marketing', 'vehicles.vehicle', 'facilities']);
-
-        $company = CompanySetting::current();
-
         return response()->json([
             'success' => true,
-            'data' => [
-                'company' => [
-                    'name' => $company->name,
-                    'tagline' => $company->tagline,
-                    'logo_url' => $company->logo_url,
-                    'office_address' => $company->office_address,
-                    'bank_name' => $company->bank_name,
-                    'bank_account_number' => $company->bank_account_number,
-                    'bank_account_name' => $company->bank_account_name,
-                ],
-                'booking_code' => $booking->booking_code,
-                'customer_name' => $booking->customer_name,
-                'customer_phone' => $booking->customer_phone,
-                'customer_email' => $booking->customer_email,
-                'customer_address' => $booking->customer_address,
-                'marketing' => $booking->marketing ? [
-                    'id' => $booking->marketing->id,
-                    'name' => $booking->marketing->name,
-                ] : null,
-                'start_date' => $booking->start_date?->format('Y-m-d'),
-                'end_date' => $booking->end_date?->format('Y-m-d'),
-                'departure_time' => $booking->departure_time ? Carbon::parse($booking->departure_time)->format('H:i') : null,
-                'destination' => $booking->destination,
-                'pickup_point' => $booking->pickup_point,
-                'passenger_count' => $booking->passenger_count,
-                'vehicles' => $booking->vehicles->map(fn (BookingVehicle $bookingVehicle) => [
-                    'id' => $bookingVehicle->id,
-                    'code' => $bookingVehicle->vehicle->code,
-                    'name' => $bookingVehicle->vehicle->name,
-                    'plate_number' => $bookingVehicle->vehicle->plate_number,
-                    'price' => $bookingVehicle->price,
-                ])->values(),
-                'facilities' => $booking->facilities->sortBy('name')->values()
-                    ->map(fn (Facility $facility) => [
-                        'id' => $facility->id,
-                        'name' => $facility->name,
-                    ])->values(),
-                'total_price' => $booking->total_price,
-                'dp_amount' => $booking->dp_amount,
-                'remaining_amount' => $booking->remaining_amount,
-                'payment_status' => $booking->payment_status,
-                'received_by_name' => $booking->marketing?->name,
-                'generated_at' => now()->toIso8601String(),
-            ],
+            'data' => $this->kwitansiData($booking),
         ]);
+    }
+
+    public function kwitansiPdf(Booking $booking)
+    {
+        $data = $this->kwitansiData($booking);
+        $data['logo_data_uri'] = CompanySetting::current()->logoDataUri();
+
+        $filename = 'kwitansi-'.preg_replace('/[^A-Za-z0-9._-]+/', '-', $booking->booking_code ?: (string) $booking->id).'.pdf';
+
+        return Pdf::loadView('pdf.kwitansi', $data)->download($filename);
     }
 
     public function update(Request $request, Booking $booking): JsonResponse
@@ -550,6 +514,58 @@ class BookingController extends Controller
             'success' => true,
             'message' => 'Booking berhasil dibatalkan.',
         ]);
+    }
+
+    private function kwitansiData(Booking $booking): array
+    {
+        $booking->load(['marketing', 'vehicles.vehicle', 'facilities']);
+
+        $company = CompanySetting::current();
+
+        return [
+            'company' => [
+                'name' => $company->name,
+                'tagline' => $company->tagline,
+                'logo_url' => $company->logo_url,
+                'office_address' => $company->office_address,
+                'bank_name' => $company->bank_name,
+                'bank_account_number' => $company->bank_account_number,
+                'bank_account_name' => $company->bank_account_name,
+            ],
+            'booking_code' => $booking->booking_code,
+            'customer_name' => $booking->customer_name,
+            'customer_phone' => $booking->customer_phone,
+            'customer_email' => $booking->customer_email,
+            'customer_address' => $booking->customer_address,
+            'marketing' => $booking->marketing ? [
+                'id' => $booking->marketing->id,
+                'name' => $booking->marketing->name,
+            ] : null,
+            'start_date' => $booking->start_date?->format('Y-m-d'),
+            'end_date' => $booking->end_date?->format('Y-m-d'),
+            'departure_time' => $booking->departure_time ? Carbon::parse($booking->departure_time)->format('H:i') : null,
+            'destination' => $booking->destination,
+            'pickup_point' => $booking->pickup_point,
+            'passenger_count' => $booking->passenger_count,
+            'vehicles' => $booking->vehicles->map(fn (BookingVehicle $bookingVehicle) => [
+                'id' => $bookingVehicle->id,
+                'code' => $bookingVehicle->vehicle->code,
+                'name' => $bookingVehicle->vehicle->name,
+                'plate_number' => $bookingVehicle->vehicle->plate_number,
+                'price' => $bookingVehicle->price,
+            ])->values(),
+            'facilities' => $booking->facilities->sortBy('name')->values()
+                ->map(fn (Facility $facility) => [
+                    'id' => $facility->id,
+                    'name' => $facility->name,
+                ])->values(),
+            'total_price' => $booking->total_price,
+            'dp_amount' => $booking->dp_amount,
+            'remaining_amount' => $booking->remaining_amount,
+            'payment_status' => $booking->payment_status,
+            'received_by_name' => $booking->marketing?->name,
+            'generated_at' => now()->toIso8601String(),
+        ];
     }
 
     private function validateVehicles(array $vehicles): void

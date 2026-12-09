@@ -1,6 +1,6 @@
 # TransManagement — Rencana Backend Manajemen Armada
 
-Status: **implementasi selesai (M1-M5)** - 121 test hijau. Catatan operasional ada di bagian 11.
+Status: **implementasi selesai (M1-M5)** - 136 test hijau. Catatan operasional ada di bagian 11.
 
 ## 1. Tujuan & Scope
 
@@ -28,6 +28,7 @@ Mengikuti format LandingPage:
 - Laravel 12, PHP 8.2, **PostgreSQL 14+ untuk production; SQLite untuk lokal & test**.
 - `laravel/sanctum` untuk token API.
 - `spatie/laravel-permission` untuk role & permission.
+- `barryvdh/laravel-dompdf:^3.1` untuk PDF kwitansi/SPJ; runtime butuh ekstensi PHP `gd` (logo), `dom`, dan `mbstring`.
 - PHPUnit + Pint.
 - API-only, prefix `/api/v1`.
 - Pencarian teks pakai `whereLike(..., caseSensitive: false)` supaya portable SQLite & PostgreSQL.
@@ -318,6 +319,7 @@ Perilaku gallery:
 | POST | `/schedules` | `schedules.create` | Input 1 tanggal atau rentang |
 | GET | `/schedules/{id}` | `schedules.view` | Detail |
 | GET | `/schedules/{id}/spj` | `bookings.view` | JSON SPJ per bus/tanggal; 422 jika jadwal manual tanpa booking |
+| GET | `/schedules/{id}/spj/pdf` | `bookings.view` | Download PDF SPJ per bus/tanggal; 422 jika jadwal manual tanpa booking |
 | PUT | `/schedules/{id}` | `schedules.update` | Edit 1 record |
 | DELETE | `/schedules/{id}` | `schedules.delete` | Hapus 1 record |
 
@@ -366,6 +368,7 @@ Kendaraan tanpa record dianggap `ready` tapi `is_recorded=false`, supaya fronten
 | POST | `/bookings` | `bookings.create` | Buat booking multi-bus (harga per bus) + schedule + `booking_code` |
 | GET | `/bookings/{id}` | `bookings.view` | Detail booking, bus (termasuk harga), crew, schedule |
 | GET | `/bookings/{id}/kwitansi` | `bookings.view` | JSON kwitansi (perusahaan, customer, bus + harga, total/DP) |
+| GET | `/bookings/{id}/kwitansi/pdf` | `bookings.view` | Download PDF kwitansi dari data yang sama |
 | PUT | `/bookings/{id}` | `bookings.update` | Edit booking termasuk tanggal/bus/harga/crew per bus (atomik) |
 | DELETE | `/bookings/{id}` | `bookings.delete` | Cancel seluruh booking |
 
@@ -533,7 +536,7 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Gallery: list + search `q` & filter category, replace file (file lama hilang), edit label/expires_at, hapus, signed URL dokumen bisa diakses tanpa token dan expired setelah 30 menit.
 - User & role: CRUD, assign role, role dipakai tidak bisa dihapus, tidak bisa hapus diri sendiri.
 - Booking: create single/multi bus dengan harga per armada, total dihitung server, customer/marketing wajib, driver/kondektur opsional, DP 0/parsial/penuh + validasi DP <= total, konflik bus/crew rollback, update header, update harga via `vehicles`, edit tanggal/bus/crew atomik + rollback konflik, crew per bus berlaku semua tanggal, booking ID stabil, `booking_code` format & unik, sort list, cancel seluruh booking, schedule lock, public schedule hanya thumbnail + crew toggle, crew 403.
-- Print: kwitansi JSON (shape, harga per bus, total/DP/sisa, `received_by_name`, permission admin 200/crew 403), SPJ JSON (shape, `spj_number`, driver/kondektur, permission admin 200/crew 403, jadwal manual tanpa booking 422).
+- Print: kwitansi JSON (shape, harga per bus, total/DP/sisa, `received_by_name`, permission admin 200/crew 403), SPJ JSON (shape, `spj_number`, driver/kondektur, permission admin 200/crew 403, jadwal manual tanpa booking 422), kwitansi PDF & SPJ PDF (`application/pdf`, body `%PDF`, nama file aman, permission crew 403, jadwal manual tanpa booking 422).
 - Company setting: tagline default null, update, tampil di admin & publik, maks. 100 ditolak.
 - Fasilitas: CRUD, nama unik, filter `active`, delete ditolak jika dipakai booking, crew 403; booking create/update dengan `facility_ids`, update tanpa `facility_ids` mempertahankan, fasilitas invalid/nonaktif ditolak, response memuat `facilities`.
 
@@ -575,11 +578,13 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Profil perusahaan (`GET/PUT /settings/company`, `POST/DELETE /settings/company/logo`, `GET /public/company`), termasuk bank & alamat kantor: selesai.
 - Booking (`GET/POST /bookings`, `GET/PUT/DELETE /bookings/{id}`), schedule lock, customer inline, marketing wajib, multi-bus, harga per armada + total dihitung, DP, `passenger_count`, edit tanggal/bus/harga/crew atomik, `booking_code`, sort list: selesai.
 - Kwitansi JSON (`GET /bookings/{id}/kwitansi`) dan SPJ JSON (`GET /schedules/{id}/spj`) dengan permission `bookings.view`: selesai.
+- Kwitansi PDF (`GET /bookings/{id}/kwitansi/pdf`) dan SPJ PDF (`GET /schedules/{id}/spj/pdf`) memakai data builder yang sama dengan JSON, template Blade A4, logo base64: selesai.
+- Dependensi PDF: `barryvdh/laravel-dompdf:^3.1`; image Docker & CI memasang ekstensi `gd`.
 - Tagline perusahaan (`company_settings.tagline`) di admin & publik: selesai.
 - Master fasilitas (`GET/POST /facilities`, `GET/PUT/DELETE /facilities/{id}`) + `facility_ids` per booking (`booking_facilities`): selesai.
 - Migrasi baru: `booking_vehicles.price`, `bookings.booking_code` (unik), `company_settings.tagline`.
 - Seeder role + superadmin (password production wajib diisi): selesai.
-- Test: `php artisan test` → 131 passed.
+- Test: `php artisan test` → 136 passed.
 - Full reset production 8 Des 2026 dan reset ulang 9 Des 2026: akun `admin@mitratrans.com` (superadmin) + `crew@mitratrans.com` (crew); kendaraan, tipe kendaraan, crew, jadwal, booking, lampiran/file dihapus; role/permission, company settings, public-schedule settings, dan 4 master fasilitas dipertahankan. Backup terbaru `db-20261209-095359.dump`; restore check OK.
 - Deviasi/penyesuaian saat implementasi:
   - Admin diberi `roles.view` agar bisa memilih role saat membuat user; CRUD role tetap hanya superadmin.

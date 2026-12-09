@@ -1,12 +1,16 @@
 FROM php:8.2-cli
 
-# System deps: zip for Composer archives, libpq for PostgreSQL
+# System deps: zip for Composer archives, libpq for PostgreSQL, image libs for GD (dompdf/logo)
 RUN apt-get update && apt-get install -y \
     git \
     unzip \
     libzip-dev \
     libpq-dev \
-    && docker-php-ext-install zip pdo pdo_pgsql \
+    libpng-dev \
+    libjpeg62-turbo-dev \
+    libfreetype6-dev \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install zip pdo pdo_pgsql gd \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer

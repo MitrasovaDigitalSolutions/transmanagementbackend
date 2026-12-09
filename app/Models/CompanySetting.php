@@ -38,4 +38,15 @@ class CompanySetting extends Model
 
         return Storage::disk('public')->url($this->logo_path);
     }
+
+    public function logoDataUri(): ?string
+    {
+        if (! $this->logo_path || ! Storage::disk('public')->exists($this->logo_path)) {
+            return null;
+        }
+
+        $mime = Storage::disk('public')->mimeType($this->logo_path) ?: 'image/png';
+
+        return 'data:'.$mime.';base64,'.base64_encode(Storage::disk('public')->get($this->logo_path));
+    }
 }

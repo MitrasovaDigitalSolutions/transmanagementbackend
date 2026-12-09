@@ -3,7 +3,7 @@
 Dokumen ini adalah **delta plan** untuk frontend engineer. Dokumen utama tetap
 [frontend-plan.md](frontend-plan.md); fokus di sini hanya perubahan untuk fitur booking.
 
-Status backend: **implemented, 121 test hijau**. Base URL production:
+Status backend: **implemented, 136 test hijau**. Base URL production:
 `http://43.157.197.42:8090/api/v1`.
 
 ## 1. Konsep
@@ -283,9 +283,11 @@ Response:
 { "success": true, "message": "Booking berhasil dibatalkan." }
 ```
 
-### 5.6 Kwitansi & SPJ (JSON)
+### 5.6 Kwitansi & SPJ (JSON & PDF)
 
 Keduanya butuh permission `bookings.view`; crew mendapat `403`. Tidak mengubah schedule.
+
+Versi PDF: `GET /bookings/{id}/kwitansi/pdf` dan `GET /schedules/{id}/spj/pdf`. Respons `application/pdf` sebagai download (`kwitansi-{booking_code}.pdf`, `spj-{booking_code}-{vehicle_code}.pdf`). Endpoint JSON di bawah tetap tersedia sebagai fallback dan bentuk datanya sama.
 
 `GET /bookings/{id}/kwitansi`:
 
@@ -333,7 +335,7 @@ Keduanya butuh permission `bookings.view`; crew mendapat `403`. Tidak mengubah s
 }
 ```
 
-Jadwal manual tanpa `booking_id` membalas `422` dengan pesan ramah. Gunakan tombol "Cetak Kwitansi" di detail booking dan "Cetak SPJ" di baris schedule/timeline per bus.
+Jadwal manual tanpa `booking_id` membalas `422` dengan pesan ramah (JSON maupun PDF). Gunakan tombol "Cetak Kwitansi" di detail booking dan "Cetak SPJ" di baris schedule/timeline per bus; arahkan tombol ke endpoint `/pdf` untuk download langsung, atau tetap render dari JSON jika butuh tampilan kustom.
 
 ## 6. Form booking
 

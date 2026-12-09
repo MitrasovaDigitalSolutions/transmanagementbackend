@@ -65,8 +65,8 @@ Base URL: `/api/v1`. Kirim header `Authorization: Bearer <token>` untuk endpoint
 | Kendaraan | `GET/POST /vehicles`, `GET/PUT/DELETE /vehicles/{id}` |
 | Lampiran | `POST /vehicles/{id}/attachments`, `POST /crews/{id}/attachments` |
 | Crew | `GET/POST /crews`, `GET/PUT/DELETE /crews/{id}` |
-| Jadwal | `GET /schedules`, `GET /schedules/daily?date=YYYY-MM-DD`, `POST /schedules`, `GET/PUT/DELETE /schedules/{id}`, `GET /schedules/{id}/spj` |
-| Booking | `GET/POST /bookings`, `GET/PUT/DELETE /bookings/{id}`, `GET /bookings/{id}/kwitansi` |
+| Jadwal | `GET /schedules`, `GET /schedules/daily?date=YYYY-MM-DD`, `POST /schedules`, `GET/PUT/DELETE /schedules/{id}`, `GET /schedules/{id}/spj`, `GET /schedules/{id}/spj/pdf` |
+| Booking | `GET/POST /bookings`, `GET/PUT/DELETE /bookings/{id}`, `GET /bookings/{id}/kwitansi`, `GET /bookings/{id}/kwitansi/pdf` |
 | Fasilitas | `GET/POST /facilities`, `GET/PUT/DELETE /facilities/{id}` |
 | Jadwal publik | `GET /public/schedules` (publik, throttle 60/menit) |
 | Kendaraan publik | `GET /public/vehicles` (publik, throttle 60/menit) |
@@ -142,6 +142,8 @@ Hanya superadmin yang bisa memberi role `superadmin` atau mengubah/menghapus aku
 - `GET /bookings` mendukung `sort=start_date|created_at` (default `start_date`) dan `direction=asc|desc` (default `desc`).
 - `GET /bookings/{id}/kwitansi` (permission `bookings.view`) mengembalikan JSON kwitansi: profil perusahaan (termasuk tagline), `booking_code`, customer, marketing, tanggal, daftar bus + harga, fasilitas, total/DP/sisa/status bayar, `received_by_name`, dan `generated_at`. Tidak mengubah lock schedule.
 - `GET /schedules/{id}/spj` (permission `bookings.view`) mengembalikan JSON SPJ per bus/tanggal: profil perusahaan, `spj_number` (`booking_code-vehicle_code`), data booking/customer/marketing, kendaraan, driver/kondektur, fasilitas, catatan, `received_by_name`, dan `generated_at`. Jadwal manual tanpa `booking_id` dibalas 422. Crew tidak punya `bookings.view` sehingga tidak bisa mengakses SPJ.
+- `GET /bookings/{id}/kwitansi/pdf` dan `GET /schedules/{id}/spj/pdf` (permission `bookings.view`) mengembalikan file `application/pdf` dengan nama `kwitansi-{booking_code}.pdf` dan `spj-{booking_code}-{vehicle_code}.pdf`. Keduanya memakai data builder yang sama dengan JSON; logo perusahaan dikirim sebagai base64 agar tampil di PDF. Jadwal manual tanpa booking tetap 422.
+- PDF dibuat dengan `barryvdh/laravel-dompdf` (`^3.1`). Runtime butuh ekstensi PHP `gd` (render logo), `dom`, dan `mbstring`; image production sudah memasang `gd` beserta `libpng`, `libjpeg`, dan `libfreetype`.
 - Kontrak frontend: [frontend-booking-plan.md](frontend-booking-plan.md).
 
 ## Media

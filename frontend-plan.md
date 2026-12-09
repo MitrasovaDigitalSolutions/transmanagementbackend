@@ -627,9 +627,11 @@ Catatan: `path` internal attachment tidak perlu dipakai di UI; gunakan `url`.
 | POST | `/bookings` | `bookings.create` | Buat booking header + multi-bus (`vehicles.*.price` wajib) + schedule; `total_price` dihitung server |
 | GET | `/bookings/{id}` | `bookings.view` | Detail booking (termasuk `booking_code`, harga per bus, `facilities`) + schedule |
 | GET | `/bookings/{id}/kwitansi` | `bookings.view` | JSON kwitansi untuk cetak/tampilan |
+| GET | `/bookings/{id}/kwitansi/pdf` | `bookings.view` | Download PDF kwitansi; fallback ke JSON jika UI belum siap |
 | PUT | `/bookings/{id}` | `bookings.update` | Edit header; `vehicles` (dengan `price`) opsional; `facility_ids` opsional |
 | DELETE | `/bookings/{id}` | `bookings.delete` | Cancel seluruh booking |
 | GET | `/schedules/{id}/spj` | `bookings.view` | JSON SPJ per bus/tanggal; 422 jika jadwal manual tanpa booking |
+| GET | `/schedules/{id}/spj/pdf` | `bookings.view` | Download PDF SPJ; 422 jika jadwal manual tanpa booking |
 | GET | `/facilities` | `facilities.view` | Semua fasilitas urut nama; `?active=1` filter aktif |
 | POST | `/facilities` | `facilities.create` | Create fasilitas |
 | GET | `/facilities/{id}` | `facilities.view` | Detail fasilitas |
@@ -734,7 +736,7 @@ Fasilitas:
 }
 ```
 
-Booking memakai harga per armada (`vehicles[].price`), `total_price` dihitung server, dan tiap booking punya `booking_code`. Response memuat `facilities: [{ id, name }]`. Kwitansi (`GET /bookings/{id}/kwitansi`) dan SPJ (`GET /schedules/{id}/spj`) mengembalikan JSON siap cetak dengan profil perusahaan + tagline. Detail lengkap: [frontend-booking-plan.md](frontend-booking-plan.md).
+Booking memakai harga per armada (`vehicles[].price`), `total_price` dihitung server, dan tiap booking punya `booking_code`. Response memuat `facilities: [{ id, name }]`. Kwitansi (`GET /bookings/{id}/kwitansi`) dan SPJ (`GET /schedules/{id}/spj`) mengembalikan JSON siap cetak dengan profil perusahaan + tagline. Versi PDF tersedia di `GET /bookings/{id}/kwitansi/pdf` dan `GET /schedules/{id}/spj/pdf` (download `application/pdf`); endpoint JSON tetap ada sebagai fallback. Detail lengkap: [frontend-booking-plan.md](frontend-booking-plan.md).
 
 ## 10. Aturan & Quirk Backend
 

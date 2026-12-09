@@ -12,6 +12,7 @@ use App\Models\Vehicle;
 use App\Models\VehicleType;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -184,6 +185,98 @@ class PrintTest extends TestCase
         ]);
 
         $this->getJson("/api/v1/schedules/{$schedule->id}/spj")
+            ->assertStatus(422)
+            ->assertJsonPath('success', false);
+    }
+
+    public function test_kwitansi_pdf_downloads_pdf(): void
+    {
+        $this->actingAsAdmin();
+
+        Storage::fake('public');
+        $image = imagecreatetruecolor(2, 2);
+        ob_start();
+        imagepng($image);
+        $png = ob_get_clean();
+        imagedestroy($image);
+        Storage::disk('public')->put('company/logo.png', $png);
+        CompanySetting::current()->update(['logo_path' => 'company/logo.png']);
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('Marketing 01');
+        $booking = $this->createBooking($marketing, $vehicle);
+
+        $response = $this->get("/api/v1/bookings/{$booking->id}/kwitansi/pdf")
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+
+        $this->assertStringStartsWith('%PDF', $response->getContent());
+        $this->assertStringContainsString(
+            'kwitansi-'.$booking->booking_code.'.pdf',
+            (string) $response->headers->get('Content-Disposition')
+        );
+    }
+
+    public function test_kwitansi_pdf_requires_bookings_view_permission(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('Marketing 01');
+        $booking = $this->createBooking($marketing, $vehicle);
+
+        $this->actingAsCrew();
+
+        $this->get("/api/v1/bookings/{$booking->id}/kwitansi/pdf")->assertForbidden();
+    }
+
+    public function test_spj_pdf_downloads_pdf(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('Marketing 01');
+        $booking = $this->createBooking($marketing, $vehicle);
+        $schedule = Schedule::where('booking_id', $booking->id)->firstOrFail();
+
+        $response = $this->get("/api/v1/schedules/{$schedule->id}/spj/pdf")
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+
+        $this->assertStringStartsWith('%PDF', $response->getContent());
+        $this->assertStringContainsString(
+            'spj-'.$booking->booking_code.'-B-01.pdf',
+            (string) $response->headers->get('Content-Disposition')
+        );
+    }
+
+    public function test_spj_pdf_requires_bookings_view_permission(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('Marketing 01');
+        $booking = $this->createBooking($marketing, $vehicle);
+        $schedule = Schedule::where('booking_id', $booking->id)->firstOrFail();
+
+        $this->actingAsCrew();
+
+        $this->get("/api/v1/schedules/{$schedule->id}/spj/pdf")->assertForbidden();
+    }
+
+    public function test_spj_pdf_returns_422_for_manual_schedule_without_booking(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+
+        $schedule = Schedule::create([
+            'vehicle_id' => $vehicle->id,
+            'schedule_date' => '2026-12-10',
+            'status' => 'ready',
+        ]);
+
+        $this->get("/api/v1/schedules/{$schedule->id}/spj/pdf")
             ->assertStatus(422)
             ->assertJsonPath('success', false);
     }
