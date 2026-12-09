@@ -4,38 +4,38 @@
     <meta charset="utf-8">
     <title>Kwitansi {{ $booking_code }}</title>
     <style>
-        @page { size: A4 portrait; margin: 22mm 16mm 18mm 16mm; }
-        body { font-family: "DejaVu Sans", sans-serif; font-size: 10px; color: #1f2937; line-height: 1.45; }
+        @page { size: A4 portrait; margin: 14mm 14mm 12mm 14mm; }
+        body { font-family: "DejaVu Sans", sans-serif; font-size: 11.5px; color: #1f2937; line-height: 1.5; }
         .doc-header { width: 100%; border-collapse: collapse; }
-        .doc-header-logo { width: 22mm; padding-right: 4mm; vertical-align: middle; }
-        .doc-header-logo img { max-width: 20mm; max-height: 20mm; }
+        .doc-header-logo { width: 24mm; padding-right: 4mm; vertical-align: middle; }
+        .doc-header-logo img { max-width: 22mm; max-height: 22mm; }
         .doc-header-company { vertical-align: middle; text-align: center; }
-        .doc-company-name { font-size: 16px; font-weight: bold; letter-spacing: 0.5px; color: #111827; }
-        .doc-company-tagline { font-size: 10px; color: #4b5563; }
-        .doc-company-address { font-size: 9px; color: #4b5563; }
-        .doc-header-rule { border-top: 2px solid #111827; margin: 3mm 0 5mm; }
-        .doc-title { text-align: center; font-size: 15px; font-weight: bold; letter-spacing: 1px; margin-bottom: 1mm; }
-        .doc-subtitle { text-align: center; font-size: 10px; color: #4b5563; margin-bottom: 5mm; }
+        .doc-company-name { font-size: 19px; font-weight: bold; letter-spacing: 0.5px; color: #111827; }
+        .doc-company-tagline { font-size: 11.5px; color: #4b5563; }
+        .doc-company-address { font-size: 10.5px; color: #4b5563; }
+        .doc-header-rule { border-top: 2px solid #111827; margin: 3mm 0 4mm; }
+        .doc-title { text-align: center; font-size: 18px; font-weight: bold; letter-spacing: 1px; margin-bottom: 1mm; }
+        .doc-subtitle { text-align: center; font-size: 11.5px; color: #4b5563; margin-bottom: 3mm; }
         table { width: 100%; border-collapse: collapse; }
-        .meta { margin-bottom: 4mm; }
-        .meta td { padding: 0.8mm 0; vertical-align: top; }
-        .meta .label { width: 32mm; color: #6b7280; }
+        .meta { margin-bottom: 3mm; }
+        .meta td { padding: 1.1mm 0; vertical-align: top; }
+        .meta .label { width: 34mm; color: #6b7280; }
         .meta .value { font-weight: bold; }
-        .section-title { font-size: 10px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; margin: 4mm 0 2mm; padding-bottom: 1mm; border-bottom: 1px solid #d1d5db; }
-        .items th { background: #f3f4f6; border: 1px solid #d1d5db; padding: 2mm; font-size: 9px; text-align: left; }
-        .items td { border: 1px solid #d1d5db; padding: 2mm; vertical-align: top; }
+        .section-title { font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; margin: 3.5mm 0 1.5mm; padding-bottom: 1mm; border-bottom: 1px solid #d1d5db; }
+        .items th { background: #f3f4f6; border: 1px solid #d1d5db; padding: 2.4mm; font-size: 10.5px; text-align: left; }
+        .items td { border: 1px solid #d1d5db; padding: 2.4mm; vertical-align: top; }
         .items .num { text-align: right; white-space: nowrap; }
         .items .center { text-align: center; }
         .totals { margin-top: 2mm; }
-        .totals td { padding: 1mm 2mm; }
+        .totals td { padding: 1.3mm 2mm; }
         .totals .label { text-align: right; width: 120mm; color: #374151; }
         .totals .value { text-align: right; width: 45mm; font-weight: bold; white-space: nowrap; }
-        .totals .grand td { font-size: 11px; }
+        .totals .grand td { font-size: 12px; }
         .totals .grand .value { border-top: 1px solid #111827; }
         .facilities { margin: 0; padding-left: 5mm; }
-        .facilities li { margin-bottom: 0.8mm; }
-        .note-box { border: 1px solid #d1d5db; background: #f9fafb; padding: 3mm; margin-top: 4mm; font-size: 9px; }
-        .signature { margin-top: 10mm; width: 100%; }
+        .facilities li { margin-bottom: 1mm; }
+        .note-box { border: 1px solid #d1d5db; background: #f9fafb; padding: 3.5mm; margin-top: 4mm; font-size: 10.5px; }
+        .signature { margin-top: 5mm; width: 100%; }
         .signature td { vertical-align: top; }
         .signature .box { width: 60mm; text-align: center; }
         .signature .space { height: 14mm; }
