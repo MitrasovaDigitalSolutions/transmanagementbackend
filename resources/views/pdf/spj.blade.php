@@ -30,7 +30,7 @@
         .signature { margin-top: 10mm; width: 100%; }
         .signature td { vertical-align: top; }
         .signature .box { width: 60mm; text-align: center; }
-        .signature .space { height: 20mm; }
+        .signature .space { height: 14mm; }
         .signature .name { font-weight: bold; border-top: 1px solid #111827; padding-top: 1.5mm; }
         .doc-footer { margin-top: 8mm; padding-top: 2mm; border-top: 1px solid #d1d5db; text-align: center; font-size: 8px; color: #6b7280; }
     </style>
@@ -130,6 +130,5 @@
         </tr>
     </table>
 
-    @include('pdf.partials.footer', ['company' => $company])
 </body>
 </html>
