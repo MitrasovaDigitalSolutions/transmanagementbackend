@@ -83,8 +83,8 @@
         <tr>
             <td class="label">Jumlah Penumpang</td>
             <td class="value">: {{ $passenger_count ?: '-' }}</td>
-            <td></td>
-            <td></td>
+            <td class="label">Fasilitas</td>
+            <td class="value">: {{ $facilities->isNotEmpty() ? $facilities->pluck('name')->implode(', ') : '-' }}</td>
         </tr>
     </table>
 
@@ -103,17 +103,6 @@
             <td>{{ $kondektur['name'] ?? '-' }}</td>
         </tr>
     </table>
-
-    <div class="section-title">Fasilitas</div>
-    @if ($facilities->isNotEmpty())
-        <ul class="facilities">
-            @foreach ($facilities as $facility)
-                <li>{{ $facility['name'] }}</li>
-            @endforeach
-        </ul>
-    @else
-        <div>-</div>
-    @endif
 
     <div class="section-title">Catatan</div>
     <div class="notes">{{ $notes ?: '-' }}</div>

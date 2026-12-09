@@ -80,6 +80,10 @@
             <td class="label">Tujuan</td>
             <td class="value">: {{ $destination ?: '-' }}</td>
         </tr>
+        <tr>
+            <td class="label">Fasilitas</td>
+            <td class="value" colspan="3">: {{ $facilities->isNotEmpty() ? $facilities->pluck('name')->implode(', ') : '-' }}</td>
+        </tr>
     </table>
 
     <div class="section-title">Rincian Armada</div>
@@ -122,17 +126,6 @@
             <td class="value">Rp {{ number_format((int) $remaining_amount, 0, ',', '.') }}</td>
         </tr>
     </table>
-
-    <div class="section-title">Fasilitas</div>
-    @if ($facilities->isNotEmpty())
-        <ul class="facilities">
-            @foreach ($facilities as $facility)
-                <li>{{ $facility['name'] }}</li>
-            @endforeach
-        </ul>
-    @else
-        <div>-</div>
-    @endif
 
     <div class="note-box">
         <strong>Pembayaran</strong><br>
