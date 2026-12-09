@@ -45,8 +45,7 @@ class PrintTest extends TestCase
         $facility = Facility::create(['name' => 'Bantal']);
 
         $booking = $this->createBooking($marketing, $vehicle, [
-            'dp_amount' => 1000000,
-            'vehicles' => [['vehicle_id' => $vehicle->id, 'price' => 5000000]],
+            'vehicles' => [['vehicle_id' => $vehicle->id, 'price' => 5000000, 'dp_amount' => 1000000]],
             'facility_ids' => [$facility->id],
         ]);
 
@@ -67,6 +66,7 @@ class PrintTest extends TestCase
             ->assertJsonPath('data.vehicles.0.code', 'B-01')
             ->assertJsonPath('data.vehicles.0.name', 'Bus B-01')
             ->assertJsonPath('data.vehicles.0.price', 5000000)
+            ->assertJsonPath('data.vehicles.0.dp_amount', 1000000)
             ->assertJsonPath('data.facilities.0.name', 'Bantal')
             ->assertJsonPath('data.total_price', 5000000)
             ->assertJsonPath('data.dp_amount', 1000000)
@@ -203,8 +203,14 @@ class PrintTest extends TestCase
         CompanySetting::current()->update(['logo_path' => 'company/logo.png']);
 
         $vehicle = $this->makeVehicle('B-01');
+        $second = $this->makeVehicle('B-02');
         $marketing = $this->makeCrew('Marketing 01');
-        $booking = $this->createBooking($marketing, $vehicle);
+        $booking = $this->createBooking($marketing, $vehicle, [
+            'vehicles' => [
+                ['vehicle_id' => $vehicle->id, 'price' => 5000000, 'dp_amount' => 1000000],
+                ['vehicle_id' => $second->id, 'price' => 3000000, 'dp_amount' => 500000],
+            ],
+        ]);
 
         $response = $this->get("/api/v1/bookings/{$booking->id}/kwitansi/pdf")
             ->assertOk()
@@ -295,9 +301,8 @@ class PrintTest extends TestCase
             'destination' => 'Bandung',
             'pickup_point' => 'Terminal Kampung Rambutan',
             'passenger_count' => 35,
-            'dp_amount' => 1000000,
             'notes' => 'Trip keluarga',
-            'vehicles' => [['vehicle_id' => $vehicle->id, 'price' => 5000000]],
+            'vehicles' => [['vehicle_id' => $vehicle->id, 'price' => 5000000, 'dp_amount' => 1000000]],
         ], $overrides);
 
         $this->postJson('/api/v1/bookings', $payload)->assertCreated();

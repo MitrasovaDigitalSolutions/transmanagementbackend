@@ -92,8 +92,9 @@
             <tr>
                 <th class="center" style="width: 10mm;">No</th>
                 <th>Unit / Kode</th>
-                <th style="width: 40mm;">Nomor Polisi</th>
-                <th class="num" style="width: 38mm;">Harga</th>
+                <th style="width: 36mm;">Nomor Polisi</th>
+                <th class="num" style="width: 30mm;">Harga</th>
+                <th class="num" style="width: 30mm;">DP</th>
             </tr>
         </thead>
         <tbody>
@@ -103,10 +104,11 @@
                     <td>{{ $vehicle['name'] }} ({{ $vehicle['code'] }})</td>
                     <td>{{ $vehicle['plate_number'] ?: '-' }}</td>
                     <td class="num">Rp {{ number_format((int) $vehicle['price'], 0, ',', '.') }}</td>
+                    <td class="num">Rp {{ number_format((int) $vehicle['dp_amount'], 0, ',', '.') }}</td>
                 </tr>
             @empty
                 <tr>
-                    <td class="center" colspan="4">Tidak ada armada.</td>
+                    <td class="center" colspan="5">Tidak ada armada.</td>
                 </tr>
             @endforelse
         </tbody>

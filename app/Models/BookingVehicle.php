@@ -17,12 +17,14 @@ class BookingVehicle extends Model
         'driver_id',
         'kondektur_id',
         'price',
+        'dp_amount',
     ];
 
     protected function casts(): array
     {
         return [
             'price' => 'integer',
+            'dp_amount' => 'integer',
         ];
     }
 

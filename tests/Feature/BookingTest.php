@@ -41,7 +41,6 @@ class BookingTest extends TestCase
 
         $response = $this->postJson('/api/v1/bookings', $this->payload([
             'marketing_id' => $marketing->id,
-            'dp_amount' => 0,
             'vehicles' => [
                 ['vehicle_id' => $vehicle->id],
             ],
@@ -58,6 +57,7 @@ class BookingTest extends TestCase
             ->assertJsonPath('data.status', 'confirmed')
             ->assertJsonPath('data.vehicles.0.vehicle.id', $vehicle->id)
             ->assertJsonPath('data.vehicles.0.price', 5000000)
+            ->assertJsonPath('data.vehicles.0.dp_amount', 0)
             ->assertJsonPath('data.vehicles.0.driver', null)
             ->assertJsonCount(3, 'data.schedules')
             ->assertJsonPath('data.schedules.0.status', 'booked');
@@ -86,19 +86,21 @@ class BookingTest extends TestCase
 
         $response = $this->postJson('/api/v1/bookings', $this->payload([
             'marketing_id' => $marketing->id,
-            'dp_amount' => 2000000,
             'vehicles' => [
-                ['vehicle_id' => $first->id, 'price' => 5000000, 'driver_id' => $driver->id, 'kondektur_id' => $kondektur->id],
-                ['vehicle_id' => $second->id, 'price' => 3000000],
+                ['vehicle_id' => $first->id, 'price' => 5000000, 'dp_amount' => 1500000, 'driver_id' => $driver->id, 'kondektur_id' => $kondektur->id],
+                ['vehicle_id' => $second->id, 'price' => 3000000, 'dp_amount' => 500000],
             ],
         ]));
 
         $response->assertCreated()
             ->assertJsonPath('data.total_price', 8000000)
+            ->assertJsonPath('data.dp_amount', 2000000)
             ->assertJsonPath('data.remaining_amount', 6000000)
             ->assertJsonPath('data.payment_status', 'dp_paid')
             ->assertJsonPath('data.vehicles.0.price', 5000000)
+            ->assertJsonPath('data.vehicles.0.dp_amount', 1500000)
             ->assertJsonPath('data.vehicles.1.price', 3000000)
+            ->assertJsonPath('data.vehicles.1.dp_amount', 500000)
             ->assertJsonPath('data.vehicles.0.driver.id', $driver->id)
             ->assertJsonPath('data.vehicles.0.kondektur.id', $kondektur->id)
             ->assertJsonPath('data.vehicles.1.driver', null)
@@ -119,8 +121,7 @@ class BookingTest extends TestCase
 
         $this->postJson('/api/v1/bookings', $this->payload([
             'marketing_id' => $marketing->id,
-            'dp_amount' => 1000000,
-            'vehicles' => [['vehicle_id' => $vehicle->id, 'price' => 1000000]],
+            'vehicles' => [['vehicle_id' => $vehicle->id, 'price' => 1000000, 'dp_amount' => 1000000]],
         ]))->assertCreated()
             ->assertJsonPath('data.total_price', 1000000)
             ->assertJsonPath('data.remaining_amount', 0)
@@ -154,9 +155,8 @@ class BookingTest extends TestCase
 
         $this->postJson('/api/v1/bookings', $this->payload([
             'marketing_id' => $driver->id,
-            'dp_amount' => 2000000,
-            'vehicles' => [['vehicle_id' => $vehicle->id, 'price' => 1000000]],
-        ]))->assertStatus(422)->assertJsonValidationErrors('dp_amount');
+            'vehicles' => [['vehicle_id' => $vehicle->id, 'price' => 1000000, 'dp_amount' => 2000000]],
+        ]))->assertStatus(422)->assertJsonValidationErrors('vehicles.0.dp_amount');
 
         $missingPrice = $this->payload([
             'marketing_id' => $marketingAny->id,
@@ -290,11 +290,12 @@ class BookingTest extends TestCase
         $vehicle = $this->makeVehicle('B-01');
         $marketing = $this->makeCrew('kondektur');
 
-        $booking = $this->createBooking($marketing, $vehicle);
+        $booking = $this->createBooking($marketing, $vehicle, [
+            'vehicles' => [['vehicle_id' => $vehicle->id, 'dp_amount' => 1000000]],
+        ]);
 
         $this->putJson("/api/v1/bookings/{$booking->id}", [
             'customer_name' => 'Rina Updated',
-            'dp_amount' => 3000000,
             'departure_time' => '09:30',
             'destination' => 'Surabaya',
             'notes' => 'Catatan baru',
@@ -303,7 +304,8 @@ class BookingTest extends TestCase
             ->assertJsonPath('data.departure_time', '09:30')
             ->assertJsonPath('data.destination', 'Surabaya')
             ->assertJsonPath('data.total_price', 5000000)
-            ->assertJsonPath('data.remaining_amount', 2000000)
+            ->assertJsonPath('data.dp_amount', 1000000)
+            ->assertJsonPath('data.remaining_amount', 4000000)
             ->assertJsonPath('data.payment_status', 'dp_paid');
 
         $this->assertSame(3, Schedule::where('destination', 'Surabaya')
@@ -312,8 +314,8 @@ class BookingTest extends TestCase
             ->count());
 
         $this->putJson("/api/v1/bookings/{$booking->id}", ['dp_amount' => 10000000])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors('dp_amount');
+            ->assertOk()
+            ->assertJsonPath('data.dp_amount', 1000000);
     }
 
     public function test_update_dates_rebuilds_schedules_and_keeps_booking_id(): void
@@ -370,6 +372,7 @@ class BookingTest extends TestCase
             ],
         ])->assertOk()
             ->assertJsonCount(2, 'data.vehicles')
+            ->assertJsonPath('data.vehicles.1.dp_amount', 0)
             ->assertJsonCount(6, 'data.schedules');
 
         $this->assertDatabaseCount('booking_vehicles', 2);
@@ -438,9 +441,8 @@ class BookingTest extends TestCase
             'customer_name' => 'Budi',
             'customer_phone' => '081299998888',
             'marketing_id' => $newMarketing->id,
-            'dp_amount' => 7000000,
             'notes' => 'Updated',
-            'vehicles' => [['vehicle_id' => $vehicle->id, 'price' => 7000000]],
+            'vehicles' => [['vehicle_id' => $vehicle->id, 'price' => 7000000, 'dp_amount' => 7000000]],
         ])->assertOk()
             ->assertJsonPath('data.customer_name', 'Budi')
             ->assertJsonPath('data.marketing.id', $newMarketing->id)
@@ -879,14 +881,14 @@ class BookingTest extends TestCase
         $marketing = $this->makeCrew('kondektur');
 
         $booking = $this->createBooking($marketing, $first, [
-            'dp_amount' => 2000000,
             'vehicles' => [
-                ['vehicle_id' => $first->id, 'price' => 5000000],
-                ['vehicle_id' => $second->id, 'price' => 3000000],
+                ['vehicle_id' => $first->id, 'price' => 5000000, 'dp_amount' => 1500000],
+                ['vehicle_id' => $second->id, 'price' => 3000000, 'dp_amount' => 500000],
             ],
         ]);
 
         $this->assertSame(8000000, $booking->total_price);
+        $this->assertSame(2000000, $booking->dp_amount);
 
         $this->putJson("/api/v1/bookings/{$booking->id}", [
             'start_date' => '2026-12-20',
@@ -897,6 +899,7 @@ class BookingTest extends TestCase
             ],
         ])->assertOk()
             ->assertJsonPath('data.total_price', 9000000)
+            ->assertJsonPath('data.dp_amount', 2000000)
             ->assertJsonPath('data.remaining_amount', 7000000)
             ->assertJsonCount(4, 'data.schedules');
 
@@ -904,11 +907,77 @@ class BookingTest extends TestCase
             'booking_id' => $booking->id,
             'vehicle_id' => $first->id,
             'price' => 5000000,
+            'dp_amount' => 1500000,
         ]);
         $this->assertDatabaseHas('booking_vehicles', [
             'booking_id' => $booking->id,
             'vehicle_id' => $second->id,
             'price' => 4000000,
+            'dp_amount' => 500000,
+        ]);
+    }
+
+    public function test_update_dp_per_armada_recomputes_booking_totals(): void
+    {
+        $this->actingAsAdmin();
+
+        $first = $this->makeVehicle('B-01');
+        $second = $this->makeVehicle('B-02');
+        $marketing = $this->makeCrew('kondektur');
+
+        $booking = $this->createBooking($marketing, $first, [
+            'vehicles' => [
+                ['vehicle_id' => $first->id, 'price' => 5000000, 'dp_amount' => 1000000],
+                ['vehicle_id' => $second->id, 'price' => 3000000, 'dp_amount' => 500000],
+            ],
+        ]);
+
+        $this->putJson("/api/v1/bookings/{$booking->id}", [
+            'vehicles' => [
+                ['vehicle_id' => $first->id, 'price' => 6000000, 'dp_amount' => 2000000],
+                ['vehicle_id' => $second->id, 'price' => 4000000, 'dp_amount' => 1000000],
+            ],
+        ])->assertOk()
+            ->assertJsonPath('data.total_price', 10000000)
+            ->assertJsonPath('data.dp_amount', 3000000)
+            ->assertJsonPath('data.remaining_amount', 7000000)
+            ->assertJsonPath('data.payment_status', 'dp_paid')
+            ->assertJsonPath('data.vehicles.0.dp_amount', 2000000)
+            ->assertJsonPath('data.vehicles.1.dp_amount', 1000000);
+
+        $this->assertDatabaseHas('booking_vehicles', [
+            'booking_id' => $booking->id,
+            'vehicle_id' => $first->id,
+            'price' => 6000000,
+            'dp_amount' => 2000000,
+        ]);
+        $this->assertDatabaseHas('booking_vehicles', [
+            'booking_id' => $booking->id,
+            'vehicle_id' => $second->id,
+            'price' => 4000000,
+            'dp_amount' => 1000000,
+        ]);
+    }
+
+    public function test_update_rejects_dp_above_vehicle_price(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('kondektur');
+
+        $booking = $this->createBooking($marketing, $vehicle, [
+            'vehicles' => [['vehicle_id' => $vehicle->id, 'dp_amount' => 1000000]],
+        ]);
+
+        $this->putJson("/api/v1/bookings/{$booking->id}", [
+            'vehicles' => [['vehicle_id' => $vehicle->id, 'price' => 5000000, 'dp_amount' => 6000000]],
+        ])->assertStatus(422)->assertJsonValidationErrors('vehicles.0.dp_amount');
+
+        $this->assertDatabaseHas('booking_vehicles', [
+            'booking_id' => $booking->id,
+            'vehicle_id' => $vehicle->id,
+            'dp_amount' => 1000000,
         ]);
     }
 
@@ -970,7 +1039,6 @@ class BookingTest extends TestCase
             'end_date' => '2026-12-12',
             'departure_time' => '08:00',
             'destination' => 'Bandung',
-            'dp_amount' => 1000000,
             'notes' => 'Trip keluarga',
         ], $overrides);
 

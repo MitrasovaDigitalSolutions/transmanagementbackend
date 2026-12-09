@@ -580,7 +580,10 @@
                                                         "type": "integer"
                                                     },
                                                     "booking_code": {
-                                                        "type": "string"
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
                                                     },
                                                     "customer_name": {
                                                         "type": "string"
@@ -637,7 +640,10 @@
                                                         ]
                                                     },
                                                     "pickup_point": {
-                                                        "type": "string"
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
                                                     },
                                                     "passenger_count": {
                                                         "type": [
@@ -746,7 +752,10 @@
                                                                     ]
                                                                 },
                                                                 "price": {
-                                                                    "type": "string"
+                                                                    "type": "integer"
+                                                                },
+                                                                "dp_amount": {
+                                                                    "type": "integer"
                                                                 }
                                                             },
                                                             "required": [
@@ -754,7 +763,8 @@
                                                                 "vehicle",
                                                                 "driver",
                                                                 "kondektur",
-                                                                "price"
+                                                                "price",
+                                                                "dp_amount"
                                                             ]
                                                         }
                                                     },
@@ -938,13 +948,6 @@
                                         ],
                                         "minimum": 1
                                     },
-                                    "dp_amount": {
-                                        "type": [
-                                            "integer",
-                                            "null"
-                                        ],
-                                        "minimum": 0
-                                    },
                                     "notes": {
                                         "type": [
                                             "string",
@@ -961,6 +964,13 @@
                                                 },
                                                 "price": {
                                                     "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "dp_amount": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
                                                     "minimum": 0
                                                 },
                                                 "driver_id": {
@@ -1029,7 +1039,10 @@
                                                     "type": "integer"
                                                 },
                                                 "booking_code": {
-                                                    "type": "string"
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "customer_name": {
                                                     "type": "string"
@@ -1086,7 +1099,10 @@
                                                     ]
                                                 },
                                                 "pickup_point": {
-                                                    "type": "string"
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "passenger_count": {
                                                     "type": [
@@ -1195,7 +1211,10 @@
                                                                 ]
                                                             },
                                                             "price": {
-                                                                "type": "string"
+                                                                "type": "integer"
+                                                            },
+                                                            "dp_amount": {
+                                                                "type": "integer"
                                                             }
                                                         },
                                                         "required": [
@@ -1203,7 +1222,8 @@
                                                             "vehicle",
                                                             "driver",
                                                             "kondektur",
-                                                            "price"
+                                                            "price",
+                                                            "dp_amount"
                                                         ]
                                                     }
                                                 },
@@ -1327,7 +1347,10 @@
                                                     "type": "integer"
                                                 },
                                                 "booking_code": {
-                                                    "type": "string"
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "customer_name": {
                                                     "type": "string"
@@ -1384,7 +1407,10 @@
                                                     ]
                                                 },
                                                 "pickup_point": {
-                                                    "type": "string"
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "passenger_count": {
                                                     "type": [
@@ -1493,7 +1519,10 @@
                                                                 ]
                                                             },
                                                             "price": {
-                                                                "type": "string"
+                                                                "type": "integer"
+                                                            },
+                                                            "dp_amount": {
+                                                                "type": "integer"
                                                             }
                                                         },
                                                         "required": [
@@ -1501,7 +1530,8 @@
                                                             "vehicle",
                                                             "driver",
                                                             "kondektur",
-                                                            "price"
+                                                            "price",
+                                                            "dp_amount"
                                                         ]
                                                     }
                                                 },
@@ -1670,13 +1700,6 @@
                                         ],
                                         "minimum": 1
                                     },
-                                    "dp_amount": {
-                                        "type": [
-                                            "integer",
-                                            "null"
-                                        ],
-                                        "minimum": 0
-                                    },
                                     "notes": {
                                         "type": [
                                             "string",
@@ -1693,6 +1716,13 @@
                                                 },
                                                 "price": {
                                                     "type": "integer",
+                                                    "minimum": 0
+                                                },
+                                                "dp_amount": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
                                                     "minimum": 0
                                                 },
                                                 "driver_id": {
@@ -1753,7 +1783,10 @@
                                                     "type": "integer"
                                                 },
                                                 "booking_code": {
-                                                    "type": "string"
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "customer_name": {
                                                     "type": "string"
@@ -1810,7 +1843,10 @@
                                                     ]
                                                 },
                                                 "pickup_point": {
-                                                    "type": "string"
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "passenger_count": {
                                                     "type": [
@@ -1919,7 +1955,10 @@
                                                                 ]
                                                             },
                                                             "price": {
-                                                                "type": "string"
+                                                                "type": "integer"
+                                                            },
+                                                            "dp_amount": {
+                                                                "type": "integer"
                                                             }
                                                         },
                                                         "required": [
@@ -1927,7 +1966,8 @@
                                                             "vehicle",
                                                             "driver",
                                                             "kondektur",
-                                                            "price"
+                                                            "price",
+                                                            "dp_amount"
                                                         ]
                                                     }
                                                 },
@@ -2131,7 +2171,10 @@
                                                             ]
                                                         },
                                                         "tagline": {
-                                                            "type": "string"
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
                                                         },
                                                         "logo_url": {
                                                             "type": "null"
@@ -2172,7 +2215,10 @@
                                                     ]
                                                 },
                                                 "booking_code": {
-                                                    "type": "string"
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "customer_name": {
                                                     "type": "string"
@@ -2229,7 +2275,10 @@
                                                     ]
                                                 },
                                                 "pickup_point": {
-                                                    "type": "string"
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "passenger_count": {
                                                     "type": [
@@ -2255,7 +2304,10 @@
                                                                 "type": "string"
                                                             },
                                                             "price": {
-                                                                "type": "string"
+                                                                "type": "integer"
+                                                            },
+                                                            "dp_amount": {
+                                                                "type": "integer"
                                                             }
                                                         },
                                                         "required": [
@@ -2263,7 +2315,8 @@
                                                             "code",
                                                             "name",
                                                             "plate_number",
-                                                            "price"
+                                                            "price",
+                                                            "dp_amount"
                                                         ]
                                                     }
                                                 },
@@ -2415,7 +2468,10 @@
                                                     ]
                                                 },
                                                 "tagline": {
-                                                    "type": "string"
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "logo_url": {
                                                     "type": "null"
@@ -2514,7 +2570,10 @@
                                                     ]
                                                 },
                                                 "tagline": {
-                                                    "type": "string"
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "logo_url": {
                                                     "type": "null"
@@ -2647,7 +2706,10 @@
                                                     ]
                                                 },
                                                 "tagline": {
-                                                    "type": "string"
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "logo_url": {
                                                     "type": "null"
@@ -2758,7 +2820,10 @@
                                                     ]
                                                 },
                                                 "tagline": {
-                                                    "type": "string"
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "logo_url": {
                                                     "type": "null"
@@ -2846,7 +2911,10 @@
                                                     ]
                                                 },
                                                 "tagline": {
-                                                    "type": "string"
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "logo_url": {
                                                     "type": "null"
@@ -5580,7 +5648,10 @@
                                                             ]
                                                         },
                                                         "tagline": {
-                                                            "type": "string"
+                                                            "type": [
+                                                                "string",
+                                                                "null"
+                                                            ]
                                                         },
                                                         "logo_url": {
                                                             "type": "null"
@@ -5624,7 +5695,10 @@
                                                     "type": "string"
                                                 },
                                                 "booking_code": {
-                                                    "type": "string"
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "schedule_date": {
                                                     "type": "string"
@@ -5648,7 +5722,10 @@
                                                     ]
                                                 },
                                                 "pickup_point": {
-                                                    "type": "string"
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "passenger_count": {
                                                     "type": [

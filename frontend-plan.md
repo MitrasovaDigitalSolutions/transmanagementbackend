@@ -624,11 +624,11 @@ Catatan: `path` internal attachment tidak perlu dipakai di UI; gunakan `url`.
 | PUT | `/schedules/{id}` | `schedules.update` | Update parsial |
 | DELETE | `/schedules/{id}` | `schedules.delete` | Hapus; 422 jika terikat booking |
 | GET | `/bookings` | `bookings.view` | List booking; filter `status,from,to,q,vehicle_id,marketing_id,per_page`; `sort=start_date\|created_at`, `direction=asc\|desc` |
-| POST | `/bookings` | `bookings.create` | Buat booking header + multi-bus (`vehicles.*.price` wajib) + schedule; `total_price` dihitung server |
-| GET | `/bookings/{id}` | `bookings.view` | Detail booking (termasuk `booking_code`, harga per bus, `facilities`) + schedule |
-| GET | `/bookings/{id}/kwitansi` | `bookings.view` | JSON kwitansi untuk cetak/tampilan |
+| POST | `/bookings` | `bookings.create` | Buat booking header + multi-bus (`vehicles.*.price` wajib, `vehicles.*.dp_amount` opsional) + schedule; `total_price`/`dp_amount` dihitung server |
+| GET | `/bookings/{id}` | `bookings.view` | Detail booking (termasuk `booking_code`, harga + DP per bus, `facilities`) + schedule |
+| GET | `/bookings/{id}/kwitansi` | `bookings.view` | JSON kwitansi untuk cetak/tampilan (harga + DP per bus, total/DP/sisa) |
 | GET | `/bookings/{id}/kwitansi/pdf` | `bookings.view` | Download PDF kwitansi; fallback ke JSON jika UI belum siap |
-| PUT | `/bookings/{id}` | `bookings.update` | Edit header; `vehicles` (dengan `price`) opsional; `facility_ids` opsional |
+| PUT | `/bookings/{id}` | `bookings.update` | Edit header; `vehicles` (dengan `price`, `dp_amount` opsional) opsional; `facility_ids` opsional |
 | DELETE | `/bookings/{id}` | `bookings.delete` | Cancel seluruh booking |
 | GET | `/schedules/{id}/spj` | `bookings.view` | JSON SPJ per bus/tanggal; 422 jika jadwal manual tanpa booking |
 | GET | `/schedules/{id}/spj/pdf` | `bookings.view` | Download PDF SPJ; 422 jika jadwal manual tanpa booking |
@@ -736,7 +736,7 @@ Fasilitas:
 }
 ```
 
-Booking memakai harga per armada (`vehicles[].price`), `total_price` dihitung server, dan tiap booking punya `booking_code`. Response memuat `facilities: [{ id, name }]`. Kwitansi (`GET /bookings/{id}/kwitansi`) dan SPJ (`GET /schedules/{id}/spj`) mengembalikan JSON siap cetak dengan profil perusahaan + tagline. Versi PDF tersedia di `GET /bookings/{id}/kwitansi/pdf` dan `GET /schedules/{id}/spj/pdf` (download `application/pdf`); endpoint JSON tetap ada sebagai fallback. Detail lengkap: [frontend-booking-plan.md](frontend-booking-plan.md).
+Booking memakai harga + DP per armada (`vehicles[].price`, `vehicles[].dp_amount`); `total_price` dan `dp_amount` booking adalah jumlah server, dan tiap booking punya `booking_code`. Response memuat `facilities: [{ id, name }]`. Kwitansi (`GET /bookings/{id}/kwitansi`) dan SPJ (`GET /schedules/{id}/spj`) mengembalikan JSON siap cetak dengan profil perusahaan + tagline; PDF kwitansi memuat kolom DP per bus. Versi PDF tersedia di `GET /bookings/{id}/kwitansi/pdf` dan `GET /schedules/{id}/spj/pdf` (download `application/pdf`); endpoint JSON tetap ada sebagai fallback. Detail lengkap: [frontend-booking-plan.md](frontend-booking-plan.md).
 
 ## 10. Aturan & Quirk Backend
 

@@ -3,19 +3,19 @@
 Dokumen ini adalah **delta plan** untuk frontend engineer. Dokumen utama tetap
 [frontend-plan.md](frontend-plan.md); fokus di sini hanya perubahan untuk fitur booking.
 
-Status backend: **implemented, 136 test hijau**. Base URL production:
+Status backend: **implemented, 138 test hijau**. Base URL production:
 `http://43.157.197.42:8090/api/v1`.
 
 ## 1. Konsep
 
 - `bookings` = transaksi booking.
 - `schedules` = kalender per bus per tanggal.
-- Satu booking punya satu header (customer, marketing, tanggal, harga, DP) dan banyak bus.
+- Satu booking punya satu header (customer, marketing, tanggal) dan banyak bus dengan harga + DP masing-masing.
 - Setiap bus punya driver dan kondektur **opsional**; marketing **wajib** di level booking.
 - Booking membuat satu schedule per bus per tanggal, status `booked`, dan langsung mengunci schedule.
-- Edit booking lewat `PUT` bisa mengubah tanggal, bus, dan crew per bus sekaligus; schedule dibangun ulang secara atomik tanpa cancel/rebook. Booking ID tetap, schedule ID boleh berubah.
+- Edit booking lewat `PUT` bisa mengubah tanggal, bus, crew, dan harga/DP per bus sekaligus; schedule dibangun ulang secara atomik tanpa cancel/rebook. Booking ID tetap, schedule ID boleh berubah.
 - Cancel booking membatalkan seluruh booking dan menghapus semua schedule-nya.
-- Harga dan DP adalah angka rupiah bulat di level booking, bukan per bus.
+- Harga dan DP adalah angka rupiah bulat di level bus (`vehicles[].price`, `vehicles[].dp_amount`). `total_price` dan `dp_amount` booking adalah jumlah dari nilai per bus.
 
 ## 2. Permission
 
@@ -68,8 +68,8 @@ interface Booking {
   destination: string | null;
   pickup_point: string | null;     // free text
   passenger_count: number | null;  // jumlah penumpang, >= 1
-  total_price: number;             // rupiah bulat; dihitung server dari jumlah price bus
-  dp_amount: number;
+  total_price: number;             // rupiah bulat; jumlah server dari price semua bus
+  dp_amount: number;               // rupiah bulat; jumlah server dari dp_amount semua bus
   remaining_amount: number;
   payment_status: PaymentStatus;
   status: BookingStatus;
@@ -82,6 +82,7 @@ interface Booking {
 interface BookingVehicle {
   id: number;
   price: number;                   // harga per armada (rupiah)
+  dp_amount: number;               // DP per armada (rupiah); <= price
   vehicle: {
     id: number;
     code: string;
@@ -104,7 +105,7 @@ Catatan:
 - `id` selalu number.
 - Tanggal booking memakai `YYYY-MM-DD`.
 - `departure_time` memakai `HH:mm` atau null.
-- Harga/DP integer rupiah; jangan pakai float. Harga diisi per bus (`vehicles[].price`); `total_price` adalah hasil jumlah server, bukan input.
+- Harga/DP integer rupiah; jangan pakai float. Harga dan DP diisi per bus (`vehicles[].price`, `vehicles[].dp_amount`); `total_price`/`dp_amount` booking adalah hasil jumlah server, bukan input.
 - `passenger_count` integer >= 1 atau null; tidak memengaruhi jumlah schedule.
 - `facilities` array `{ id, name }` per booking (bukan per bus), hanya fasilitas yang dipilih.
 - `marketing` boleh crew aktif mana pun.
@@ -172,6 +173,7 @@ Response:
       {
         "id": 1,
         "price": 5000000,
+        "dp_amount": 1000000,
         "vehicle": {
           "id": 1,
           "code": "BUS-01",
@@ -213,11 +215,10 @@ Response:
   "destination": "Bandung",
   "pickup_point": "Terminal Kampung Rambutan",
   "passenger_count": 35,
-  "dp_amount": 1000000,
   "notes": "Trip keluarga",
   "vehicles": [
-    { "vehicle_id": 1, "price": 5000000, "driver_id": 2, "kondektur_id": 3 },
-    { "vehicle_id": 2, "price": 3000000, "driver_id": null, "kondektur_id": null }
+    { "vehicle_id": 1, "price": 5000000, "dp_amount": 1000000, "driver_id": 2, "kondektur_id": 3 },
+    { "vehicle_id": 2, "price": 3000000, "dp_amount": 500000, "driver_id": null, "kondektur_id": null }
   ],
   "facility_ids": [1, 2]
 }
@@ -227,10 +228,10 @@ Validasi penting:
 - `customer_name` dan `customer_phone` wajib.
 - `marketing_id` wajib, crew aktif, tanpa tipe khusus.
 - `start_date`, `end_date` wajib; `end_date >= start_date`.
-- `vehicles.*.price` wajib integer >= 0 per bus; `total_price` dihitung server dari jumlah semua `price` (jangan kirim `total_price`).
+- `vehicles.*.price` wajib integer >= 0 per bus; `vehicles.*.dp_amount` opsional integer >= 0 (default 0). `total_price`/`dp_amount` booking dihitung server dari jumlah per bus (jangan kirim keduanya di level booking).
+- `vehicles.*.dp_amount` tidak boleh melebihi `price` bus tersebut (error `vehicles.{index}.dp_amount`).
 - `passenger_count` opsional, integer >= 1.
 - `facility_ids` opsional, array id fasilitas unik; hanya fasilitas `is_active` yang diterima. Fasilitas per booking, bukan per bus.
-- `dp_amount` opsional, default 0, tidak boleh melebihi total hasil perhitungan.
 - `vehicles` minimal 1; `vehicle_id` tidak boleh duplikat dan harus aktif.
 - `driver_id` opsional, cukup crew aktif; SIM tidak wajib (`has_sim` hanya informasi).
 - `kondektur_id` opsional, harus crew aktif.
@@ -250,8 +251,7 @@ Boleh dikirim:
 - `start_date`, `end_date`
 - `departure_time`, `destination`, `pickup_point`, `notes`
 - `passenger_count`: integer >= 1 atau null
-- `dp_amount`
-- `vehicles`: array `{ vehicle_id, price, driver_id?, kondektur_id? }` (validasi sama dengan create; `price` wajib per bus)
+- `vehicles`: array `{ vehicle_id, price, dp_amount?, driver_id?, kondektur_id? }` (validasi sama dengan create; `price` wajib per bus, `dp_amount` opsional)
 - `facility_ids`: array id fasilitas aktif (opsional; jika dikirim, fasilitas disinkronkan)
 
 Perilaku:
@@ -263,10 +263,10 @@ Perilaku:
   - Konflik bus/crew (dengan booking lain, atau crew yang sama di dua bus pada tanggal yang sama) membalas `422` dan seluruh perubahan di-rollback. Data lama (tanggal, bus, crew, schedule) tetap.
   - Bus yang dihapus dari `vehicles` dilepas schedule-nya dan kembali bebas.
 - Jika tanggal dan bus/crew tidak berubah, hanya header yang diupdate; `departure_time`, `destination`, dan `notes` ikut disinkronkan ke semua schedule.
-- Jika `vehicles` dikirim, setiap bus wajib `price`; harga disimpan dan `total_price` dihitung ulang dari semua bus. Jika `vehicles` tidak dikirim, harga dan total lama tidak berubah.
+- Jika `vehicles` dikirim, setiap bus wajib `price` dan boleh `dp_amount`; `total_price` dan `dp_amount` booking dihitung ulang dari semua bus. Item lama tanpa `dp_amount` mempertahankan DP lama; item baru default 0. Jika `vehicles` tidak dikirim, harga/DP/total lama tidak berubah dan `dp_amount` di level booking diabaikan.
 - `facility_ids` hanya disinkronkan jika field dikirim. Tanpa `facility_ids`, fasilitas booking lama dipertahankan. Mengirim array kosong menghapus semua fasilitas booking.
 
-Tidak perlu cancel/rebook untuk mengubah tanggal/bus/crew/harga. `dp_amount` divalidasi terhadap total hasil perhitungan (baru atau lama). `total_price` bukan input; kirim harga lewat `vehicles[].price`.
+Tidak perlu cancel/rebook untuk mengubah tanggal/bus/crew/harga/DP. DP divalidasi per bus (tidak boleh melebihi harga bus). `total_price` dan `dp_amount` bukan input; kirim harga/DP lewat `vehicles[].price` dan `vehicles[].dp_amount`.
 
 ### 5.5 Cancel
 
@@ -301,7 +301,7 @@ Versi PDF: `GET /bookings/{id}/kwitansi/pdf` dan `GET /schedules/{id}/spj/pdf`. 
     "marketing": { "id": 2, "name": "Marketing 01" },
     "start_date": "2026-12-10", "end_date": "2026-12-12", "departure_time": "08:00",
     "destination": "Bandung", "pickup_point": "Terminal Kampung Rambutan", "passenger_count": 35,
-    "vehicles": [ { "id": 1, "code": "B-01", "name": "Bus B-01", "plate_number": "B 01 XY", "price": 5000000 } ],
+    "vehicles": [ { "id": 1, "code": "B-01", "name": "Bus B-01", "plate_number": "B 01 XY", "price": 5000000, "dp_amount": 1000000 } ],
     "facilities": [ { "id": 1, "name": "Bantal" } ],
     "total_price": 5000000, "dp_amount": 1000000, "remaining_amount": 4000000, "payment_status": "dp_paid",
     "received_by_name": "Marketing 01",
@@ -360,6 +360,7 @@ Urutan field yang disarankan:
    - Tombol tambah bus; setiap baris:
      - kendaraan (wajib, hanya `active`)
      - harga armada (wajib; integer rupiah >= 0) — total booking dihitung dari jumlah baris
+     - DP armada (opsional; integer rupiah >= 0, default 0, tidak boleh > harga armada) — DP booking dihitung dari jumlah baris
      - driver (opsional; `GET /crews?status=active`; `has_sim` hanya badge informasi)
      - kondektur (opsional; `GET /crews?status=active`)
    - Tampilkan thumbnail kendaraan di baris terpilih.
@@ -369,14 +370,13 @@ Urutan field yang disarankan:
    - Multi-select/checkbox fasilitas booking (opsional; berlaku untuk seluruh booking, bukan per bus).
    - Load dari `GET /facilities?active=1` (urut nama).
    - Kirim `facility_ids` berisi id terpilih; array kosong = tanpa fasilitas.
-6. **Harga**
-   - Harga per bus diisi di baris bus (lihat bagian 4).
-   - Total harga read-only, dihitung dari jumlah harga semua bus.
-   - DP (default 0; tidak boleh > total)
+6. **Harga & DP**
+   - Harga dan DP per bus diisi di baris bus (lihat bagian 4).
+   - Total harga dan total DP read-only, dihitung dari jumlah nilai semua bus.
    - Preview sisa pembayaran dan status:
-     - DP 0 -> `unpaid`
-     - 0 < DP < total -> `dp_paid`
-     - DP >= total -> `paid`
+     - Total DP 0 -> `unpaid`
+     - 0 < Total DP < Total harga -> `dp_paid`
+     - Total DP >= Total harga -> `paid`
 7. **Catatan** (opsional)
 
 UX:
@@ -393,14 +393,14 @@ Tampilkan:
 - Customer + marketing.
 - Tanggal, jam, tujuan.
 - Jumlah penumpang (`passenger_count`, null jika tidak diisi).
-- Total (hasil jumlah), DP, sisa.
-- Daftar bus + harga per bus + driver/kondektur + thumbnail.
+- Total (hasil jumlah), DP (hasil jumlah), sisa.
+- Daftar bus + harga dan DP per bus + driver/kondektur + thumbnail.
 - Daftar fasilitas booking (`facilities`), kosongkan state jika tidak ada.
 - Daftar schedule yang dihasilkan sebagai timeline (tanggal + status, urut `schedule_date`), plus tombol cetak SPJ per bus.
-- Tombol Edit (header + tanggal/bus/harga/crew), Cancel (konfirmasi), dan link ke jadwal per bus.
+- Tombol Edit (header + tanggal/bus/harga/DP/crew), Cancel (konfirmasi), dan link ke jadwal per bus.
 
 Edit:
-- Form edit bisa mengirim field header, tanggal, `vehicles` (bus + harga + driver/kondektur per bus), dan `facility_ids` (multi-select fasilitas; kosongkan untuk menghapus semua).
+- Form edit bisa mengirim field header, tanggal, `vehicles` (bus + harga + DP + driver/kondektur per bus), dan `facility_ids` (multi-select fasilitas; kosongkan untuk menghapus semua).
 - Crew per bus berlaku untuk semua tanggal bus tersebut.
 - Booking ID tetap setelah edit; schedule ID boleh berubah.
 - Konflik reschedule/bus/crew membalas `422` dan me-rollback; data lama tetap tampil.
@@ -455,8 +455,10 @@ sebagai berhasil jika response bukan `201`.
 ## 11. Test plan frontend
 
 - Buat booking 1 bus tanpa driver/kondektur, DP 0.
-- Buat booking multi-bus dengan driver/kondektur berbeda.
+- Buat booking multi-bus dengan driver/kondektur berbeda dan DP per armada; cek total DP = jumlah DP armada.
 - DP parsial dan DP penuh; cek badge/payment status.
+- DP per armada > harga armada ditolak 422 (`vehicles.{index}.dp_amount`).
+- Edit DP per armada; total DP dan status dihitung ulang.
 - Buat/edit booking dengan `passenger_count`; nilai 0 atau negatif ditolak 422.
 - Customer/marketing wajib; marketing dari crew aktif mana pun.
 - Duplikat bus dan crew bentrok.
@@ -474,7 +476,7 @@ sebagai berhasil jika response bukan `201`.
 - Tidak ada master customer; customer disimpan inline di booking.
 - Satu marketing per booking; marketing boleh crew aktif mana pun.
 - Satu driver dan satu kondektur per bus, keduanya opsional.
-- Harga/DP integer rupiah; belum ada payment gateway/riwayat pembayaran.
+- Harga/DP integer rupiah per bus; belum ada payment gateway/riwayat pembayaran.
 - Reschedule/perubahan bus/crew lewat PUT atomik; booking ID stabil, schedule ID boleh berubah. Cancel tetap seluruh booking.
 - Cancel = seluruh booking, bukan per bus.
 - Setelah full reset production, data operasional kosong; akun admin/crew dipertahankan.

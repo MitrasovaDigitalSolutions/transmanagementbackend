@@ -83,11 +83,11 @@ class BookingController extends Controller
             'destination' => ['nullable', 'string', 'max:150'],
             'pickup_point' => ['nullable', 'string', 'max:150'],
             'passenger_count' => ['nullable', 'integer', 'min:1'],
-            'dp_amount' => ['nullable', 'integer', 'min:0'],
             'notes' => ['nullable', 'string'],
             'vehicles' => ['required', 'array', 'min:1'],
             'vehicles.*.vehicle_id' => ['required', 'integer', 'distinct', Rule::exists('vehicles', 'id')->where('status', 'active')],
             'vehicles.*.price' => ['required', 'integer', 'min:0'],
+            'vehicles.*.dp_amount' => ['nullable', 'integer', 'min:0'],
             'vehicles.*.driver_id' => ['nullable', 'integer', 'exists:crews,id'],
             'vehicles.*.kondektur_id' => ['nullable', 'integer', 'exists:crews,id'],
             'facility_ids' => ['nullable', 'array'],
@@ -97,13 +97,7 @@ class BookingController extends Controller
         $this->validateVehicles($validated['vehicles']);
 
         $totalPrice = array_sum(array_map(fn (array $item) => (int) $item['price'], $validated['vehicles']));
-        $dpAmount = (int) ($validated['dp_amount'] ?? 0);
-
-        if ($dpAmount > $totalPrice) {
-            throw ValidationException::withMessages([
-                'dp_amount' => 'DP tidak boleh lebih besar dari total harga.',
-            ]);
-        }
+        $dpAmount = array_sum(array_map(fn (array $item) => (int) ($item['dp_amount'] ?? 0), $validated['vehicles']));
 
         $start = Carbon::parse($validated['start_date']);
         $end = Carbon::parse($validated['end_date']);
@@ -142,6 +136,7 @@ class BookingController extends Controller
                     'driver_id' => $item['driver_id'] ?? null,
                     'kondektur_id' => $item['kondektur_id'] ?? null,
                     'price' => (int) $item['price'],
+                    'dp_amount' => (int) ($item['dp_amount'] ?? 0),
                 ]);
 
                 $crewIds = array_values(array_filter([$bookingVehicle->driver_id, $bookingVehicle->kondektur_id]));
@@ -268,11 +263,11 @@ class BookingController extends Controller
             'destination' => ['sometimes', 'nullable', 'string', 'max:150'],
             'pickup_point' => ['sometimes', 'nullable', 'string', 'max:150'],
             'passenger_count' => ['sometimes', 'nullable', 'integer', 'min:1'],
-            'dp_amount' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'notes' => ['sometimes', 'nullable', 'string'],
             'vehicles' => ['sometimes', 'required', 'array', 'min:1'],
             'vehicles.*.vehicle_id' => ['required', 'integer', 'distinct', Rule::exists('vehicles', 'id')->where('status', 'active')],
             'vehicles.*.price' => ['required', 'integer', 'min:0'],
+            'vehicles.*.dp_amount' => ['nullable', 'integer', 'min:0'],
             'vehicles.*.driver_id' => ['nullable', 'integer', 'exists:crews,id'],
             'vehicles.*.kondektur_id' => ['nullable', 'integer', 'exists:crews,id'],
             'facility_ids' => ['nullable', 'array'],
@@ -290,13 +285,23 @@ class BookingController extends Controller
 
         $vehiclesProvided = array_key_exists('vehicles', $validated);
 
+        $currentDpByVehicle = $booking->vehicles
+            ->mapWithKeys(fn (BookingVehicle $bookingVehicle) => [(string) $bookingVehicle->vehicle_id => (int) $bookingVehicle->dp_amount]);
+
         $effectiveVehicles = $vehiclesProvided
-            ? $validated['vehicles']
+            ? array_map(function (array $item) use ($currentDpByVehicle) {
+                $item['dp_amount'] = array_key_exists('dp_amount', $item)
+                    ? (int) ($item['dp_amount'] ?? 0)
+                    : (int) ($currentDpByVehicle[(string) $item['vehicle_id']] ?? 0);
+
+                return $item;
+            }, $validated['vehicles'])
             : $booking->vehicles->map(fn (BookingVehicle $bookingVehicle) => [
                 'vehicle_id' => $bookingVehicle->vehicle_id,
                 'driver_id' => $bookingVehicle->driver_id,
                 'kondektur_id' => $bookingVehicle->kondektur_id,
                 'price' => $bookingVehicle->price,
+                'dp_amount' => (int) $bookingVehicle->dp_amount,
             ])->all();
 
         if ($vehiclesProvided) {
@@ -306,13 +311,9 @@ class BookingController extends Controller
         $totalPrice = $vehiclesProvided
             ? array_sum(array_map(fn (array $item) => (int) $item['price'], $effectiveVehicles))
             : (int) $booking->total_price;
-        $dpAmount = array_key_exists('dp_amount', $validated) ? (int) ($validated['dp_amount'] ?? 0) : (int) $booking->dp_amount;
-
-        if ($dpAmount > $totalPrice) {
-            throw ValidationException::withMessages([
-                'dp_amount' => 'DP tidak boleh lebih besar dari total harga.',
-            ]);
-        }
+        $dpAmount = $vehiclesProvided
+            ? array_sum(array_map(fn (array $item) => (int) $item['dp_amount'], $effectiveVehicles))
+            : (int) $booking->dp_amount;
 
         $normalize = fn (array $item) => [
             'vehicle_id' => (int) $item['vehicle_id'],
@@ -357,12 +358,9 @@ class BookingController extends Controller
             $data['start_date'] = $start->toDateString();
             $data['end_date'] = $end->toDateString();
 
-            if (array_key_exists('dp_amount', $data)) {
-                $data['dp_amount'] = $dpAmount;
-            }
-
             if ($vehiclesProvided) {
                 $data['total_price'] = $totalPrice;
+                $data['dp_amount'] = $dpAmount;
             }
 
             if (! $rebuild) {
@@ -370,7 +368,10 @@ class BookingController extends Controller
                     foreach ($effectiveVehicles as $item) {
                         $booking->vehicles()
                             ->where('vehicle_id', (int) $item['vehicle_id'])
-                            ->update(['price' => (int) $item['price']]);
+                            ->update([
+                                'price' => (int) $item['price'],
+                                'dp_amount' => (int) $item['dp_amount'],
+                            ]);
                     }
                 }
 
@@ -400,6 +401,7 @@ class BookingController extends Controller
                     'driver_id' => isset($item['driver_id']) ? (int) $item['driver_id'] : null,
                     'kondektur_id' => isset($item['kondektur_id']) ? (int) $item['kondektur_id'] : null,
                     'price' => (int) $item['price'],
+                    'dp_amount' => (int) $item['dp_amount'],
                 ];
 
                 if ($existingVehicles->has((string) $vehicleId)) {
@@ -553,6 +555,7 @@ class BookingController extends Controller
                 'name' => $bookingVehicle->vehicle->name,
                 'plate_number' => $bookingVehicle->vehicle->plate_number,
                 'price' => $bookingVehicle->price,
+                'dp_amount' => (int) $bookingVehicle->dp_amount,
             ])->values(),
             'facilities' => $booking->facilities->sortBy('name')->values()
                 ->map(fn (Facility $facility) => [
@@ -594,6 +597,10 @@ class BookingController extends Controller
 
             if ($driverId !== null && $kondekturId !== null && (int) $driverId === (int) $kondekturId) {
                 $errors["vehicles.{$index}.kondektur_id"] = 'Driver dan kondektur tidak boleh orang yang sama.';
+            }
+
+            if ((int) ($item['dp_amount'] ?? 0) > (int) $item['price']) {
+                $errors["vehicles.{$index}.dp_amount"] = 'DP tidak boleh lebih besar dari harga armada.';
             }
         }
 
@@ -647,6 +654,7 @@ class BookingController extends Controller
                     'name' => $bookingVehicle->kondektur->name,
                 ] : null,
                 'price' => $bookingVehicle->price,
+                'dp_amount' => (int) $bookingVehicle->dp_amount,
             ])->values(),
             'facilities' => $booking->facilities->sortBy('name')->values()
                 ->map(fn (Facility $facility) => [

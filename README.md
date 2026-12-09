@@ -126,8 +126,8 @@ Hanya superadmin yang bisa memberi role `superadmin` atau mengubah/menghapus aku
 
 ## Booking
 
-- Satu booking punya customer inline, satu marketing (crew aktif mana pun), banyak bus, satu titik penjemputan (free text), harga per bus, dan satu DP.
-- Harga diisi per armada lewat `vehicles.*.price` (integer rupiah, wajib, >= 0). `total_price` dihitung server dari jumlah semua harga bus dan tidak diterima sebagai input create/update.
+- Satu booking punya customer inline, satu marketing (crew aktif mana pun), banyak bus, satu titik penjemputan (free text), serta harga dan DP per bus. `total_price` dan `dp_amount` booking adalah jumlah dari nilai per bus.
+- Harga dan DP diisi per armada lewat `vehicles.*.price` dan `vehicles.*.dp_amount` (integer rupiah, harga wajib >= 0, DP opsional default 0). `total_price`/`dp_amount` dihitung server dan tidak diterima sebagai input create/update.
 - Setiap booking mendapat `booking_code` unik `BK-{Ymd start_date}-{id 4 digit}`, mis. `BK-20261209-0001`, dibuat setelah insert dalam transaksi yang sama.
 - `pickup_point` opsional (free text, maks. 150) untuk titik penjemputan.
 - `passenger_count` opsional (integer >= 1) untuk jumlah penumpang; tidak memengaruhi lock/rebuild schedule.
@@ -135,12 +135,12 @@ Hanya superadmin yang bisa memberi role `superadmin` atau mengubah/menghapus aku
 - `POST /bookings` membuat satu schedule per bus per tanggal dengan status `booked`; semua dicek dalam satu transaksi.
 - Jika bus/crew bentrok, seluruh booking rollback (tidak ada partial).
 - Schedule `booked` tidak bisa diubah/dihapus lewat `/schedules`; cancel lewat `DELETE /bookings/{id}`.
-- `PUT /bookings/{id}` bisa mengubah customer/marketing/harga/DP/jam/tujuan/titik jemput/catatan/jumlah penumpang sekaligus tanggal, bus, dan crew per bus (berlaku untuk semua tanggal). Reschedule/rebuild schedule dilakukan atomik tanpa cancel/rebook; konflik membalas 422 dan me-rollback ke data lama.
-- DP boleh 0. `payment_status`: `unpaid` (DP 0), `dp_paid`, atau `paid`.
+- `PUT /bookings/{id}` bisa mengubah customer/marketing/harga/DP/jam/tujuan/titik jemput/catatan/jumlah penumpang sekaligus tanggal, bus, dan crew per bus (berlaku untuk semua tanggal). Reschedule/rebuild schedule dilakukan atomik tanpa cancel/rebook; konflik membalas 422 dan me-rollback ke data lama. Jika `vehicles` dikirim, `total_price`/`dp_amount` dihitung ulang dari per bus; item tanpa `dp_amount` mempertahankan DP lama (item baru default 0).
+- DP per bus boleh 0 dan tidak boleh melebihi harga bus tersebut (error `vehicles.{index}.dp_amount`). `payment_status` dihitung dari total DP booking: `unpaid` (DP 0), `dp_paid`, atau `paid`.
 - Fasilitas dipilih per booking (bukan per bus) lewat `facility_ids` opsional di `POST`/`PUT`; hanya fasilitas `is_active` yang diterima. Response booking memuat `facilities: [{ id, name }]`. `PUT` tanpa `facility_ids` tidak mengubah fasilitas yang sudah ada.
 - Customer, harga, DP, dan marketing tidak pernah dikirim ke endpoint publik.
 - `GET /bookings` mendukung `sort=start_date|created_at` (default `start_date`) dan `direction=asc|desc` (default `desc`).
-- `GET /bookings/{id}/kwitansi` (permission `bookings.view`) mengembalikan JSON kwitansi: profil perusahaan (termasuk tagline), `booking_code`, customer, marketing, tanggal, daftar bus + harga, fasilitas, total/DP/sisa/status bayar, `received_by_name`, dan `generated_at`. Tidak mengubah lock schedule.
+- `GET /bookings/{id}/kwitansi` (permission `bookings.view`) mengembalikan JSON kwitansi: profil perusahaan (termasuk tagline), `booking_code`, customer, marketing, tanggal, daftar bus + harga/DP per bus, fasilitas, total/DP/sisa/status bayar, `received_by_name`, dan `generated_at`. Tidak mengubah lock schedule.
 - `GET /schedules/{id}/spj` (permission `bookings.view`) mengembalikan JSON SPJ per bus/tanggal: profil perusahaan, `spj_number` (`booking_code-vehicle_code`), data booking/customer/marketing, kendaraan, driver/kondektur, fasilitas, catatan, `received_by_name`, dan `generated_at`. Jadwal manual tanpa `booking_id` dibalas 422. Crew tidak punya `bookings.view` sehingga tidak bisa mengakses SPJ.
 - `GET /bookings/{id}/kwitansi/pdf` dan `GET /schedules/{id}/spj/pdf` (permission `bookings.view`) mengembalikan file `application/pdf` dengan nama `kwitansi-{booking_code}.pdf` dan `spj-{booking_code}-{vehicle_code}.pdf`. Keduanya memakai data builder yang sama dengan JSON; logo perusahaan dikirim sebagai base64 agar tampil di PDF. Jadwal manual tanpa booking tetap 422.
 - PDF dibuat dengan `barryvdh/laravel-dompdf` (`^3.1`). Runtime butuh ekstensi PHP `gd` (render logo), `dom`, dan `mbstring`; image production sudah memasang `gd` beserta `libpng`, `libjpeg`, dan `libfreetype`.
