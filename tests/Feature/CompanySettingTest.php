@@ -129,10 +129,38 @@ class CompanySettingTest extends TestCase
     {
         $this->getJson('/api/v1/public/company')
             ->assertOk()
+            ->assertJsonPath('data.tagline', null)
             ->assertJsonPath('data.bank_name', null)
             ->assertJsonPath('data.bank_account_number', null)
             ->assertJsonPath('data.bank_account_name', null)
             ->assertJsonPath('data.office_address', null);
+    }
+
+    public function test_admin_can_update_tagline_and_public_endpoint_reflects_it(): void
+    {
+        $this->actingAsAdmin();
+
+        $this->putJson('/api/v1/settings/company', ['tagline' => 'Perjalanan nyaman, aman, terpercaya'])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.tagline', 'Perjalanan nyaman, aman, terpercaya');
+
+        $this->getJson('/api/v1/settings/company')
+            ->assertOk()
+            ->assertJsonPath('data.tagline', 'Perjalanan nyaman, aman, terpercaya');
+
+        $this->getJson('/api/v1/public/company')
+            ->assertOk()
+            ->assertJsonPath('data.tagline', 'Perjalanan nyaman, aman, terpercaya');
+    }
+
+    public function test_tagline_longer_than_100_characters_is_rejected(): void
+    {
+        $this->actingAsAdmin();
+
+        $this->putJson('/api/v1/settings/company', ['tagline' => str_repeat('a', 101)])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('tagline');
     }
 
     public function test_admin_can_update_bank_and_office_and_public_endpoint_reflects(): void

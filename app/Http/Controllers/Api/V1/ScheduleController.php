@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\CompanySetting;
 use App\Models\Crew;
+use App\Models\Facility;
 use App\Models\Schedule;
 use App\Models\Vehicle;
 use Carbon\Carbon;
@@ -187,6 +189,74 @@ class ScheduleController extends Controller
         return response()->json([
             'success' => true,
             'data' => $schedule,
+        ]);
+    }
+
+    public function spj(Schedule $schedule): JsonResponse
+    {
+        if ($schedule->booking_id === null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Jadwal ini tidak terikat booking; SPJ hanya tersedia untuk jadwal booking.',
+            ], 422);
+        }
+
+        $schedule->load(['vehicle', 'driver', 'kondektur', 'booking.marketing', 'booking.facilities']);
+
+        $booking = $schedule->booking;
+        $company = CompanySetting::current();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'company' => [
+                    'name' => $company->name,
+                    'tagline' => $company->tagline,
+                    'logo_url' => $company->logo_url,
+                    'office_address' => $company->office_address,
+                    'bank_name' => $company->bank_name,
+                    'bank_account_number' => $company->bank_account_number,
+                    'bank_account_name' => $company->bank_account_name,
+                ],
+                'spj_number' => $booking->booking_code.'-'.$schedule->vehicle->code,
+                'booking_code' => $booking->booking_code,
+                'schedule_date' => $schedule->schedule_date?->format('Y-m-d'),
+                'start_date' => $booking->start_date?->format('Y-m-d'),
+                'end_date' => $booking->end_date?->format('Y-m-d'),
+                'departure_time' => $booking->departure_time ? Carbon::parse($booking->departure_time)->format('H:i') : null,
+                'destination' => $booking->destination,
+                'pickup_point' => $booking->pickup_point,
+                'passenger_count' => $booking->passenger_count,
+                'customer_name' => $booking->customer_name,
+                'customer_phone' => $booking->customer_phone,
+                'customer_address' => $booking->customer_address,
+                'marketing' => $booking->marketing ? [
+                    'id' => $booking->marketing->id,
+                    'name' => $booking->marketing->name,
+                ] : null,
+                'vehicle' => [
+                    'id' => $schedule->vehicle->id,
+                    'code' => $schedule->vehicle->code,
+                    'name' => $schedule->vehicle->name,
+                    'plate_number' => $schedule->vehicle->plate_number,
+                ],
+                'driver' => $schedule->driver ? [
+                    'id' => $schedule->driver->id,
+                    'name' => $schedule->driver->name,
+                ] : null,
+                'kondektur' => $schedule->kondektur ? [
+                    'id' => $schedule->kondektur->id,
+                    'name' => $schedule->kondektur->name,
+                ] : null,
+                'facilities' => $booking->facilities->sortBy('name')->values()
+                    ->map(fn (Facility $facility) => [
+                        'id' => $facility->id,
+                        'name' => $facility->name,
+                    ])->values(),
+                'notes' => $schedule->notes,
+                'received_by_name' => $booking->marketing?->name,
+                'generated_at' => now()->toIso8601String(),
+            ],
         ]);
     }
 

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\BookingVehicle;
+use App\Models\CompanySetting;
 use App\Models\Crew;
 use App\Models\Facility;
 use App\Models\Schedule;
@@ -27,9 +28,13 @@ class BookingController extends Controller
             'q' => ['nullable', 'string', 'max:100'],
             'vehicle_id' => ['nullable', 'integer', 'exists:vehicles,id'],
             'marketing_id' => ['nullable', 'integer', 'exists:crews,id'],
+            'sort' => ['nullable', Rule::in(['start_date', 'created_at'])],
+            'direction' => ['nullable', Rule::in(['asc', 'desc'])],
         ]);
 
         $perPage = max(1, min((int) $request->input('per_page', 20), 100));
+        $sort = $validated['sort'] ?? 'start_date';
+        $direction = $validated['direction'] ?? 'desc';
 
         $bookings = Booking::query()
             ->with(['marketing', 'vehicles.vehicle', 'vehicles.driver', 'vehicles.kondektur', 'schedules', 'facilities'])
@@ -45,8 +50,8 @@ class BookingController extends Controller
             ->when($validated['vehicle_id'] ?? null, fn ($query, $vehicleId) => $query
                 ->whereHas('vehicles', fn ($query) => $query->where('vehicle_id', $vehicleId)))
             ->when($validated['marketing_id'] ?? null, fn ($query, $marketingId) => $query->where('marketing_id', $marketingId))
-            ->orderByDesc('start_date')
-            ->orderByDesc('id')
+            ->orderBy($sort, $direction)
+            ->orderBy('id', $direction)
             ->paginate($perPage);
 
         return response()->json([
@@ -77,11 +82,11 @@ class BookingController extends Controller
             'destination' => ['nullable', 'string', 'max:150'],
             'pickup_point' => ['nullable', 'string', 'max:150'],
             'passenger_count' => ['nullable', 'integer', 'min:1'],
-            'total_price' => ['required', 'integer', 'min:0'],
-            'dp_amount' => ['nullable', 'integer', 'min:0', 'lte:total_price'],
+            'dp_amount' => ['nullable', 'integer', 'min:0'],
             'notes' => ['nullable', 'string'],
             'vehicles' => ['required', 'array', 'min:1'],
             'vehicles.*.vehicle_id' => ['required', 'integer', 'distinct', Rule::exists('vehicles', 'id')->where('status', 'active')],
+            'vehicles.*.price' => ['required', 'integer', 'min:0'],
             'vehicles.*.driver_id' => ['nullable', 'integer', 'exists:crews,id'],
             'vehicles.*.kondektur_id' => ['nullable', 'integer', 'exists:crews,id'],
             'facility_ids' => ['nullable', 'array'],
@@ -90,10 +95,19 @@ class BookingController extends Controller
 
         $this->validateVehicles($validated['vehicles']);
 
+        $totalPrice = array_sum(array_map(fn (array $item) => (int) $item['price'], $validated['vehicles']));
+        $dpAmount = (int) ($validated['dp_amount'] ?? 0);
+
+        if ($dpAmount > $totalPrice) {
+            throw ValidationException::withMessages([
+                'dp_amount' => 'DP tidak boleh lebih besar dari total harga.',
+            ]);
+        }
+
         $start = Carbon::parse($validated['start_date']);
         $end = Carbon::parse($validated['end_date']);
 
-        $booking = DB::transaction(function () use ($request, $validated, $start, $end) {
+        $booking = DB::transaction(function () use ($request, $validated, $start, $end, $totalPrice, $dpAmount) {
             $booking = Booking::create([
                 'customer_name' => $validated['customer_name'],
                 'customer_phone' => $validated['customer_phone'],
@@ -106,11 +120,15 @@ class BookingController extends Controller
                 'destination' => $validated['destination'] ?? null,
                 'pickup_point' => $validated['pickup_point'] ?? null,
                 'passenger_count' => $validated['passenger_count'] ?? null,
-                'total_price' => $validated['total_price'],
-                'dp_amount' => $validated['dp_amount'] ?? 0,
+                'total_price' => $totalPrice,
+                'dp_amount' => $dpAmount,
                 'status' => 'confirmed',
                 'notes' => $validated['notes'] ?? null,
                 'created_by' => $request->user()->id,
+            ]);
+
+            $booking->update([
+                'booking_code' => 'BK-'.$start->format('Ymd').'-'.str_pad((string) $booking->id, 4, '0', STR_PAD_LEFT),
             ]);
 
             $booking->facilities()->sync($validated['facility_ids'] ?? []);
@@ -122,6 +140,7 @@ class BookingController extends Controller
                     'vehicle_id' => $item['vehicle_id'],
                     'driver_id' => $item['driver_id'] ?? null,
                     'kondektur_id' => $item['kondektur_id'] ?? null,
+                    'price' => (int) $item['price'],
                 ]);
 
                 $crewIds = array_values(array_filter([$bookingVehicle->driver_id, $bookingVehicle->kondektur_id]));
@@ -209,6 +228,61 @@ class BookingController extends Controller
         ]);
     }
 
+    public function kwitansi(Booking $booking): JsonResponse
+    {
+        $booking->load(['marketing', 'vehicles.vehicle', 'facilities']);
+
+        $company = CompanySetting::current();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'company' => [
+                    'name' => $company->name,
+                    'tagline' => $company->tagline,
+                    'logo_url' => $company->logo_url,
+                    'office_address' => $company->office_address,
+                    'bank_name' => $company->bank_name,
+                    'bank_account_number' => $company->bank_account_number,
+                    'bank_account_name' => $company->bank_account_name,
+                ],
+                'booking_code' => $booking->booking_code,
+                'customer_name' => $booking->customer_name,
+                'customer_phone' => $booking->customer_phone,
+                'customer_email' => $booking->customer_email,
+                'customer_address' => $booking->customer_address,
+                'marketing' => $booking->marketing ? [
+                    'id' => $booking->marketing->id,
+                    'name' => $booking->marketing->name,
+                ] : null,
+                'start_date' => $booking->start_date?->format('Y-m-d'),
+                'end_date' => $booking->end_date?->format('Y-m-d'),
+                'departure_time' => $booking->departure_time ? Carbon::parse($booking->departure_time)->format('H:i') : null,
+                'destination' => $booking->destination,
+                'pickup_point' => $booking->pickup_point,
+                'passenger_count' => $booking->passenger_count,
+                'vehicles' => $booking->vehicles->map(fn (BookingVehicle $bookingVehicle) => [
+                    'id' => $bookingVehicle->id,
+                    'code' => $bookingVehicle->vehicle->code,
+                    'name' => $bookingVehicle->vehicle->name,
+                    'plate_number' => $bookingVehicle->vehicle->plate_number,
+                    'price' => $bookingVehicle->price,
+                ])->values(),
+                'facilities' => $booking->facilities->sortBy('name')->values()
+                    ->map(fn (Facility $facility) => [
+                        'id' => $facility->id,
+                        'name' => $facility->name,
+                    ])->values(),
+                'total_price' => $booking->total_price,
+                'dp_amount' => $booking->dp_amount,
+                'remaining_amount' => $booking->remaining_amount,
+                'payment_status' => $booking->payment_status,
+                'received_by_name' => $booking->marketing?->name,
+                'generated_at' => now()->toIso8601String(),
+            ],
+        ]);
+    }
+
     public function update(Request $request, Booking $booking): JsonResponse
     {
         if ($booking->status === 'cancelled') {
@@ -230,11 +304,11 @@ class BookingController extends Controller
             'destination' => ['sometimes', 'nullable', 'string', 'max:150'],
             'pickup_point' => ['sometimes', 'nullable', 'string', 'max:150'],
             'passenger_count' => ['sometimes', 'nullable', 'integer', 'min:1'],
-            'total_price' => ['sometimes', 'required', 'integer', 'min:0'],
             'dp_amount' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'notes' => ['sometimes', 'nullable', 'string'],
             'vehicles' => ['sometimes', 'required', 'array', 'min:1'],
             'vehicles.*.vehicle_id' => ['required', 'integer', 'distinct', Rule::exists('vehicles', 'id')->where('status', 'active')],
+            'vehicles.*.price' => ['required', 'integer', 'min:0'],
             'vehicles.*.driver_id' => ['nullable', 'integer', 'exists:crews,id'],
             'vehicles.*.kondektur_id' => ['nullable', 'integer', 'exists:crews,id'],
             'facility_ids' => ['nullable', 'array'],
@@ -250,15 +324,6 @@ class BookingController extends Controller
             ]);
         }
 
-        $totalPrice = (int) ($validated['total_price'] ?? $booking->total_price);
-        $dpAmount = array_key_exists('dp_amount', $validated) ? (int) ($validated['dp_amount'] ?? 0) : (int) $booking->dp_amount;
-
-        if ($dpAmount > $totalPrice) {
-            throw ValidationException::withMessages([
-                'dp_amount' => 'DP tidak boleh lebih besar dari total harga.',
-            ]);
-        }
-
         $vehiclesProvided = array_key_exists('vehicles', $validated);
 
         $effectiveVehicles = $vehiclesProvided
@@ -267,10 +332,22 @@ class BookingController extends Controller
                 'vehicle_id' => $bookingVehicle->vehicle_id,
                 'driver_id' => $bookingVehicle->driver_id,
                 'kondektur_id' => $bookingVehicle->kondektur_id,
+                'price' => $bookingVehicle->price,
             ])->all();
 
         if ($vehiclesProvided) {
             $this->validateVehicles($effectiveVehicles);
+        }
+
+        $totalPrice = $vehiclesProvided
+            ? array_sum(array_map(fn (array $item) => (int) $item['price'], $effectiveVehicles))
+            : (int) $booking->total_price;
+        $dpAmount = array_key_exists('dp_amount', $validated) ? (int) ($validated['dp_amount'] ?? 0) : (int) $booking->dp_amount;
+
+        if ($dpAmount > $totalPrice) {
+            throw ValidationException::withMessages([
+                'dp_amount' => 'DP tidak boleh lebih besar dari total harga.',
+            ]);
         }
 
         $normalize = fn (array $item) => [
@@ -306,7 +383,7 @@ class BookingController extends Controller
         $destination = array_key_exists('destination', $validated) ? $validated['destination'] : $booking->destination;
         $notes = array_key_exists('notes', $validated) ? $validated['notes'] : $booking->notes;
 
-        DB::transaction(function () use ($booking, $validated, $start, $end, $dpAmount, $effectiveVehicles, $rebuild, $departureTime, $destination, $notes) {
+        DB::transaction(function () use ($booking, $validated, $start, $end, $dpAmount, $totalPrice, $vehiclesProvided, $effectiveVehicles, $rebuild, $departureTime, $destination, $notes) {
             if (array_key_exists('facility_ids', $validated)) {
                 $booking->facilities()->sync($validated['facility_ids'] ?? []);
             }
@@ -320,7 +397,19 @@ class BookingController extends Controller
                 $data['dp_amount'] = $dpAmount;
             }
 
+            if ($vehiclesProvided) {
+                $data['total_price'] = $totalPrice;
+            }
+
             if (! $rebuild) {
+                if ($vehiclesProvided) {
+                    foreach ($effectiveVehicles as $item) {
+                        $booking->vehicles()
+                            ->where('vehicle_id', (int) $item['vehicle_id'])
+                            ->update(['price' => (int) $item['price']]);
+                    }
+                }
+
                 $booking->update($data);
 
                 $scheduleData = array_intersect_key($data, array_flip(['departure_time', 'destination', 'notes']));
@@ -346,6 +435,7 @@ class BookingController extends Controller
                 $crew = [
                     'driver_id' => isset($item['driver_id']) ? (int) $item['driver_id'] : null,
                     'kondektur_id' => isset($item['kondektur_id']) ? (int) $item['kondektur_id'] : null,
+                    'price' => (int) $item['price'],
                 ];
 
                 if ($existingVehicles->has((string) $vehicleId)) {
@@ -502,6 +592,7 @@ class BookingController extends Controller
 
         return [
             'id' => $booking->id,
+            'booking_code' => $booking->booking_code,
             'customer_name' => $booking->customer_name,
             'customer_phone' => $booking->customer_phone,
             'customer_email' => $booking->customer_email,
@@ -539,6 +630,7 @@ class BookingController extends Controller
                     'id' => $bookingVehicle->kondektur->id,
                     'name' => $bookingVehicle->kondektur->name,
                 ] : null,
+                'price' => $bookingVehicle->price,
             ])->values(),
             'facilities' => $booking->facilities->sortBy('name')->values()
                 ->map(fn (Facility $facility) => [

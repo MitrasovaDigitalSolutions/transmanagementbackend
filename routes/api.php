@@ -77,6 +77,7 @@ Route::prefix('v1')->group(function () {
             Route::get('daily', [ScheduleController::class, 'daily'])->middleware('permission:schedules.view');
             Route::post('/', [ScheduleController::class, 'store'])->middleware('permission:schedules.create');
             Route::get('{schedule}', [ScheduleController::class, 'show'])->middleware('permission:schedules.view');
+            Route::get('{schedule}/spj', [ScheduleController::class, 'spj'])->middleware('permission:bookings.view');
             Route::put('{schedule}', [ScheduleController::class, 'update'])->middleware('permission:schedules.update');
             Route::delete('{schedule}', [ScheduleController::class, 'destroy'])->middleware('permission:schedules.delete');
         });
@@ -85,6 +86,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/', [BookingController::class, 'index'])->middleware('permission:bookings.view');
             Route::post('/', [BookingController::class, 'store'])->middleware('permission:bookings.create');
             Route::get('{booking}', [BookingController::class, 'show'])->middleware('permission:bookings.view');
+            Route::get('{booking}/kwitansi', [BookingController::class, 'kwitansi'])->middleware('permission:bookings.view');
             Route::put('{booking}', [BookingController::class, 'update'])->middleware('permission:bookings.update');
             Route::delete('{booking}', [BookingController::class, 'destroy'])->middleware('permission:bookings.delete');
         });

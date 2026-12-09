@@ -57,6 +57,7 @@ class BookingTest extends TestCase
             ->assertJsonPath('data.payment_status', 'unpaid')
             ->assertJsonPath('data.status', 'confirmed')
             ->assertJsonPath('data.vehicles.0.vehicle.id', $vehicle->id)
+            ->assertJsonPath('data.vehicles.0.price', 5000000)
             ->assertJsonPath('data.vehicles.0.driver', null)
             ->assertJsonCount(3, 'data.schedules')
             ->assertJsonPath('data.schedules.0.status', 'booked');
@@ -85,17 +86,19 @@ class BookingTest extends TestCase
 
         $response = $this->postJson('/api/v1/bookings', $this->payload([
             'marketing_id' => $marketing->id,
-            'total_price' => 8000000,
             'dp_amount' => 2000000,
             'vehicles' => [
-                ['vehicle_id' => $first->id, 'driver_id' => $driver->id, 'kondektur_id' => $kondektur->id],
-                ['vehicle_id' => $second->id],
+                ['vehicle_id' => $first->id, 'price' => 5000000, 'driver_id' => $driver->id, 'kondektur_id' => $kondektur->id],
+                ['vehicle_id' => $second->id, 'price' => 3000000],
             ],
         ]));
 
         $response->assertCreated()
+            ->assertJsonPath('data.total_price', 8000000)
             ->assertJsonPath('data.remaining_amount', 6000000)
             ->assertJsonPath('data.payment_status', 'dp_paid')
+            ->assertJsonPath('data.vehicles.0.price', 5000000)
+            ->assertJsonPath('data.vehicles.1.price', 3000000)
             ->assertJsonPath('data.vehicles.0.driver.id', $driver->id)
             ->assertJsonPath('data.vehicles.0.kondektur.id', $kondektur->id)
             ->assertJsonPath('data.vehicles.1.driver', null)
@@ -116,10 +119,10 @@ class BookingTest extends TestCase
 
         $this->postJson('/api/v1/bookings', $this->payload([
             'marketing_id' => $marketing->id,
-            'total_price' => 1000000,
             'dp_amount' => 1000000,
-            'vehicles' => [['vehicle_id' => $vehicle->id]],
+            'vehicles' => [['vehicle_id' => $vehicle->id, 'price' => 1000000]],
         ]))->assertCreated()
+            ->assertJsonPath('data.total_price', 1000000)
             ->assertJsonPath('data.remaining_amount', 0)
             ->assertJsonPath('data.payment_status', 'paid');
     }
@@ -137,7 +140,7 @@ class BookingTest extends TestCase
 
         $this->postJson('/api/v1/bookings', [])
             ->assertStatus(422)
-            ->assertJsonValidationErrors(['customer_name', 'customer_phone', 'marketing_id', 'start_date', 'end_date', 'total_price', 'vehicles']);
+            ->assertJsonValidationErrors(['customer_name', 'customer_phone', 'marketing_id', 'start_date', 'end_date', 'vehicles']);
 
         $this->postJson('/api/v1/bookings', $this->payload([
             'marketing_id' => $inactiveMarketing->id,
@@ -151,10 +154,23 @@ class BookingTest extends TestCase
 
         $this->postJson('/api/v1/bookings', $this->payload([
             'marketing_id' => $driver->id,
-            'total_price' => 1000000,
             'dp_amount' => 2000000,
-            'vehicles' => [['vehicle_id' => $vehicle->id]],
+            'vehicles' => [['vehicle_id' => $vehicle->id, 'price' => 1000000]],
         ]))->assertStatus(422)->assertJsonValidationErrors('dp_amount');
+
+        $missingPrice = $this->payload([
+            'marketing_id' => $marketingAny->id,
+            'vehicles' => [['vehicle_id' => $vehicle->id]],
+        ]);
+        unset($missingPrice['vehicles'][0]['price']);
+        $this->postJson('/api/v1/bookings', $missingPrice)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('vehicles.0.price');
+
+        $this->postJson('/api/v1/bookings', $this->payload([
+            'marketing_id' => $marketingAny->id,
+            'vehicles' => [['vehicle_id' => $vehicle->id, 'price' => -1]],
+        ]))->assertStatus(422)->assertJsonValidationErrors('vehicles.0.price');
 
         $this->postJson('/api/v1/bookings', $this->payload([
             'marketing_id' => $marketingAny->id,
@@ -278,7 +294,6 @@ class BookingTest extends TestCase
 
         $this->putJson("/api/v1/bookings/{$booking->id}", [
             'customer_name' => 'Rina Updated',
-            'total_price' => 9000000,
             'dp_amount' => 3000000,
             'departure_time' => '09:30',
             'destination' => 'Surabaya',
@@ -287,7 +302,8 @@ class BookingTest extends TestCase
             ->assertJsonPath('data.customer_name', 'Rina Updated')
             ->assertJsonPath('data.departure_time', '09:30')
             ->assertJsonPath('data.destination', 'Surabaya')
-            ->assertJsonPath('data.remaining_amount', 6000000)
+            ->assertJsonPath('data.total_price', 5000000)
+            ->assertJsonPath('data.remaining_amount', 2000000)
             ->assertJsonPath('data.payment_status', 'dp_paid');
 
         $this->assertSame(3, Schedule::where('destination', 'Surabaya')
@@ -349,8 +365,8 @@ class BookingTest extends TestCase
 
         $this->putJson("/api/v1/bookings/{$booking->id}", [
             'vehicles' => [
-                ['vehicle_id' => $first->id],
-                ['vehicle_id' => $second->id],
+                ['vehicle_id' => $first->id, 'price' => 5000000],
+                ['vehicle_id' => $second->id, 'price' => 5000000],
             ],
         ])->assertOk()
             ->assertJsonCount(2, 'data.vehicles')
@@ -362,7 +378,7 @@ class BookingTest extends TestCase
 
         $this->putJson("/api/v1/bookings/{$booking->id}", [
             'vehicles' => [
-                ['vehicle_id' => $second->id],
+                ['vehicle_id' => $second->id, 'price' => 5000000],
             ],
         ])->assertOk()
             ->assertJsonCount(1, 'data.vehicles')
@@ -393,8 +409,8 @@ class BookingTest extends TestCase
 
         $this->putJson("/api/v1/bookings/{$booking->id}", [
             'vehicles' => [
-                ['vehicle_id' => $first->id, 'driver_id' => $newDriver->id],
-                ['vehicle_id' => $second->id, 'driver_id' => $driverB->id],
+                ['vehicle_id' => $first->id, 'price' => 5000000, 'driver_id' => $newDriver->id],
+                ['vehicle_id' => $second->id, 'price' => 5000000, 'driver_id' => $driverB->id],
             ],
         ])->assertOk();
 
@@ -422,9 +438,9 @@ class BookingTest extends TestCase
             'customer_name' => 'Budi',
             'customer_phone' => '081299998888',
             'marketing_id' => $newMarketing->id,
-            'total_price' => 7000000,
             'dp_amount' => 7000000,
             'notes' => 'Updated',
+            'vehicles' => [['vehicle_id' => $vehicle->id, 'price' => 7000000]],
         ])->assertOk()
             ->assertJsonPath('data.customer_name', 'Budi')
             ->assertJsonPath('data.marketing.id', $newMarketing->id)
@@ -511,8 +527,8 @@ class BookingTest extends TestCase
             'start_date' => '2026-12-20',
             'end_date' => '2026-12-21',
             'vehicles' => [
-                ['vehicle_id' => $first->id, 'driver_id' => $driver->id],
-                ['vehicle_id' => $second->id, 'driver_id' => $driver->id],
+                ['vehicle_id' => $first->id, 'price' => 5000000, 'driver_id' => $driver->id],
+                ['vehicle_id' => $second->id, 'price' => 5000000, 'driver_id' => $driver->id],
             ],
         ])->assertStatus(422)->assertJsonValidationErrors('vehicles');
 
@@ -542,10 +558,9 @@ class BookingTest extends TestCase
 
         $this->putJson("/api/v1/bookings/{$booking->id}", [
             'customer_name' => 'Rina Inactive Crew',
-            'total_price' => 6000000,
         ])->assertOk()
             ->assertJsonPath('data.customer_name', 'Rina Inactive Crew')
-            ->assertJsonPath('data.total_price', 6000000);
+            ->assertJsonPath('data.total_price', 5000000);
     }
 
     public function test_cancel_deletes_all_schedules_and_keeps_history(): void
@@ -832,6 +847,108 @@ class BookingTest extends TestCase
         $this->assertDatabaseCount('bookings', 1);
     }
 
+    public function test_booking_code_is_generated_after_insert_and_unique(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $other = $this->makeVehicle('B-02');
+        $marketing = $this->makeCrew('kondektur');
+
+        $first = $this->createBooking($marketing, $vehicle);
+        $second = $this->createBooking($marketing, $other);
+
+        $this->assertSame('BK-20261210-0001', $first->booking_code);
+        $this->assertSame('BK-20261210-0002', $second->booking_code);
+
+        $this->getJson("/api/v1/bookings/{$first->id}")
+            ->assertOk()
+            ->assertJsonPath('data.booking_code', 'BK-20261210-0001');
+
+        $this->getJson('/api/v1/bookings')
+            ->assertOk()
+            ->assertJsonPath('data.0.booking_code', 'BK-20261210-0002');
+    }
+
+    public function test_reschedule_recomputes_total_from_vehicle_prices(): void
+    {
+        $this->actingAsAdmin();
+
+        $first = $this->makeVehicle('B-01');
+        $second = $this->makeVehicle('B-02');
+        $marketing = $this->makeCrew('kondektur');
+
+        $booking = $this->createBooking($marketing, $first, [
+            'dp_amount' => 2000000,
+            'vehicles' => [
+                ['vehicle_id' => $first->id, 'price' => 5000000],
+                ['vehicle_id' => $second->id, 'price' => 3000000],
+            ],
+        ]);
+
+        $this->assertSame(8000000, $booking->total_price);
+
+        $this->putJson("/api/v1/bookings/{$booking->id}", [
+            'start_date' => '2026-12-20',
+            'end_date' => '2026-12-21',
+            'vehicles' => [
+                ['vehicle_id' => $first->id, 'price' => 5000000],
+                ['vehicle_id' => $second->id, 'price' => 4000000],
+            ],
+        ])->assertOk()
+            ->assertJsonPath('data.total_price', 9000000)
+            ->assertJsonPath('data.remaining_amount', 7000000)
+            ->assertJsonCount(4, 'data.schedules');
+
+        $this->assertDatabaseHas('booking_vehicles', [
+            'booking_id' => $booking->id,
+            'vehicle_id' => $first->id,
+            'price' => 5000000,
+        ]);
+        $this->assertDatabaseHas('booking_vehicles', [
+            'booking_id' => $booking->id,
+            'vehicle_id' => $second->id,
+            'price' => 4000000,
+        ]);
+    }
+
+    public function test_index_sorts_by_start_date_or_created_at(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('kondektur');
+
+        $this->createBooking($marketing, $vehicle);
+        $this->createBooking($marketing, $vehicle, [
+            'customer_name' => 'Budi',
+            'start_date' => '2027-01-05',
+            'end_date' => '2027-01-06',
+        ]);
+
+        $this->getJson('/api/v1/bookings?sort=start_date&direction=asc')
+            ->assertOk()
+            ->assertJsonPath('data.0.customer_name', 'Rina')
+            ->assertJsonPath('data.1.customer_name', 'Budi');
+
+        $this->getJson('/api/v1/bookings?sort=start_date&direction=desc')
+            ->assertOk()
+            ->assertJsonPath('data.0.customer_name', 'Budi');
+
+        $this->getJson('/api/v1/bookings?sort=created_at&direction=asc')
+            ->assertOk()
+            ->assertJsonPath('data.0.customer_name', 'Rina')
+            ->assertJsonPath('data.1.customer_name', 'Budi');
+
+        $this->getJson('/api/v1/bookings?sort=invalid')
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('sort');
+
+        $this->getJson('/api/v1/bookings?direction=invalid')
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('direction');
+    }
+
     private function createBooking(Crew $marketing, Vehicle $vehicle, array $overrides = []): Booking
     {
         $this->postJson('/api/v1/bookings', $this->payload(array_merge([
@@ -844,7 +961,7 @@ class BookingTest extends TestCase
 
     private function payload(array $overrides = []): array
     {
-        return array_merge([
+        $payload = array_merge([
             'customer_name' => 'Rina',
             'customer_phone' => '081211112222',
             'customer_email' => 'rina@example.com',
@@ -853,10 +970,16 @@ class BookingTest extends TestCase
             'end_date' => '2026-12-12',
             'departure_time' => '08:00',
             'destination' => 'Bandung',
-            'total_price' => 5000000,
             'dp_amount' => 1000000,
             'notes' => 'Trip keluarga',
         ], $overrides);
+
+        $payload['vehicles'] = array_map(
+            fn (array $vehicle) => $vehicle + ['price' => 5000000],
+            $payload['vehicles'] ?? []
+        );
+
+        return $payload;
     }
 
     private function actingAsAdmin(): void

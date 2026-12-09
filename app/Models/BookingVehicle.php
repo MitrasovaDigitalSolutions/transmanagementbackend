@@ -16,7 +16,15 @@ class BookingVehicle extends Model
         'vehicle_id',
         'driver_id',
         'kondektur_id',
+        'price',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'price' => 'integer',
+        ];
+    }
 
     public function booking(): BelongsTo
     {

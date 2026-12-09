@@ -24,6 +24,7 @@ class CompanySettingController extends Controller
     {
         $validated = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:150'],
+            'tagline' => ['sometimes', 'nullable', 'string', 'max:100'],
             'bank_name' => ['sometimes', 'nullable', 'string', 'max:100'],
             'bank_account_number' => ['sometimes', 'nullable', 'string', 'max:50'],
             'bank_account_name' => ['sometimes', 'nullable', 'string', 'max:150'],
@@ -91,6 +92,7 @@ class CompanySettingController extends Controller
     {
         return [
             'name' => $setting->name,
+            'tagline' => $setting->tagline,
             'logo_url' => $setting->logo_url,
             'bank_name' => $setting->bank_name,
             'bank_account_number' => $setting->bank_account_number,
