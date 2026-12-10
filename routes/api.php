@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AnalyticsController;
 use App\Http\Controllers\Api\V1\AttachmentController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BookingController;
@@ -120,6 +121,8 @@ Route::prefix('v1')->group(function () {
         });
 
         Route::get('permissions', [RoleController::class, 'permissions'])->middleware('permission:roles.view');
+
+        Route::get('analytics/overview', [AnalyticsController::class, 'overview'])->middleware('permission:analytics.view');
 
         Route::prefix('media')->group(function () {
             Route::get('/', [MediaController::class, 'index'])->middleware('permission:media.view');

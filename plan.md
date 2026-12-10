@@ -1,6 +1,6 @@
 # TransManagement — Rencana Backend Manajemen Armada
 
-Status: **implementasi selesai (M1-M5)** - 157 test hijau. Catatan operasional ada di bagian 11.
+Status: **implementasi selesai (M1-M5)** - 165 test hijau. Catatan operasional ada di bagian 11.
 
 ## 1. Tujuan & Scope
 
@@ -61,6 +61,7 @@ users.view             users.create             users.update             users.d
 roles.view             roles.create             roles.update             roles.delete
 media.view             media.update             media.delete
 settings.update
+analytics.view
 ```
 
 Catatan:
@@ -381,6 +382,20 @@ Kendaraan tanpa record dianggap `ready` tapi `is_recorded=false`, supaya fronten
 | PUT | `/bookings/{id}` | `bookings.update` | Edit booking termasuk tanggal/bus/harga/DP/crew per bus (atomik) |
 | DELETE | `/bookings/{id}` | `bookings.delete` | Cancel seluruh booking |
 
+### Analitik
+| Method | Path | Permission | Fungsi |
+| :--- | :--- | :--- | :--- |
+| GET | `/analytics/overview?from=&to=&granularity=&date_basis=&marketing_id=&vehicle_type_id=&status=` | `analytics.view` | KPI, trend, dan breakdown booking untuk dashboard |
+
+- `from`/`to` inklusif, default awal/akhir bulan berjalan Asia/Jakarta; `to` wajib >= `from` (422).
+- `granularity`: `day` (`Y-m-d`), `week` (`o-\WW`, mis. `2026-W49`), `month` (`Y-m`); default `day`.
+- `date_basis`: `start_date` (default) atau `created_at`. Utilisasi selalu memakai `schedules.schedule_date` dalam rentang.
+- `status` filter `confirmed|cancelled`; `marketing_id` dan `vehicle_type_id` memfilter booking terkait.
+- Revenue = `paid_amount` (`dp_amount + settlement_amount`) booking confirmed; gross = `total_price`; outstanding = `remaining_amount`. Booking cancelled hanya menambah hitungan cancelled.
+- `vehicle_types.revenue` dialokasikan proporsional terhadap harga bus dalam booking (dibulatkan); revenue per kendaraan tidak dihitung.
+- Utilisasi = pasangan unik kendaraan/tanggal berstatus `booked` / (jumlah kendaraan `active` x jumlah hari kalender) x 100, dibulatkan 2 desimal. Kendaraan nonaktif tidak masuk pembilang/penyebut.
+- Respons: `period`, `kpi`, `trend`, `marketing`, `vehicle_types`, `vehicles`, `payments`, `destinations`, `facilities`. Tanpa data: nol/array kosong (bucket trend tetap nol), bukan error.
+
 ### Fasilitas
 | Method | Path | Permission | Fungsi |
 | :--- | :--- | :--- | :--- |
@@ -514,20 +529,21 @@ Perilaku:
 27. `GET /bookings` mendukung `sort=start_date|created_at` (default `start_date`) dan `direction=asc|desc` (default `desc`), divalidasi; filter lain tetap berlaku.
 28. `POST /bookings/{id}/settle` (permission `bookings.update`) mencatat pelunasan dalam satu transaksi: setiap `booking_vehicles.settlement_amount` = `max(price - dp_amount, 0)` dan `bookings.settlement_amount` = jumlah nilai per bus; `dp_amount` tidak pernah diubah, schedule dan status booking tidak berubah. Booking `cancelled` atau `total_price <= 0` dibalas 422; booking `paid` idempoten 200.
 29. `POST /bookings/bulk-settle` memakai aturan settle yang sama untuk maksimal 100 booking; proses atomik dan rollback seluruhnya jika ada booking cancelled/tanpa harga. Booking yang sudah paid dilewati.
+30. `GET /analytics/overview` hanya untuk `analytics.view` (superadmin/admin; crew 403). Revenue/gross/outstanding hanya dari booking confirmed dengan `paid_amount = dp_amount + settlement_amount`; cancelled hanya dihitung. Tidak ada riwayat tanggal bayar, jadi revenue adalah posisi terbayar saat ini pada periode `date_basis`. Utilisasi memakai hari kalender penuh dan kendaraan active; revenue tipe kendaraan dialokasikan proporsional terhadap harga bus.
 
 ## 7. Struktur Folder
 
 ```
-app/Models/               User, VehicleType, Vehicle, Crew, Schedule, Attachment, PublicScheduleSetting, CompanySetting, Booking, BookingVehicle
+app/Models/               User, VehicleType, Vehicle, Crew, Schedule, Attachment, PublicScheduleSetting, CompanySetting, Booking, BookingVehicle, Facility
 app/Http/Controllers/Api/V1/
                           AuthController, VehicleTypeController, VehicleController,
                           CrewController, ScheduleController, PublicScheduleController, UserController, RoleController,
-                          AttachmentController, MediaController, CompanySettingController, BookingController
+                          AttachmentController, MediaController, CompanySettingController, BookingController, AnalyticsController
 database/migrations/      vehicle_types, vehicles, crews, schedules, attachments, public_schedule_settings, company_settings,
                           bookings, booking_vehicles, permission tables
 database/seeders/         RolePermissionSeeder, SuperadminSeeder
 routes/api.php
-tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSchedule, PublicVehicle, Attachment, Media, UserRole, CompanySetting, Booking
+tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSchedule, PublicVehicle, Attachment, Media, UserRole, CompanySetting, Booking, Print, Facility, Docs, Analytics
 ```
 
 ## 8. Rencana Test
@@ -551,6 +567,7 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Print: kwitansi JSON (shape, harga + DP + pelunasan per bus, total/DP/pelunasan/`paid_amount`/sisa, `received_by_name`, permission admin 200/crew 403), SPJ JSON (shape, `spj_number`, driver/kondektur, permission admin 200/crew 403, jadwal manual tanpa booking 422), kwitansi PDF (kolom Harga/DP/Pelunasan per bus, A4 satu halaman) & SPJ PDF (`application/pdf`, body `%PDF`, nama file aman, permission crew 403, jadwal manual tanpa booking 422).
 - Company setting: tagline default null, update, tampil di admin & publik, maks. 100 ditolak; phone default null, update, tampil di admin & publik, maks. 30 ditolak.
 - Fasilitas: CRUD, nama unik, filter `active`, delete ditolak jika dipakai booking, crew 403; booking create/update dengan `facility_ids`, update tanpa `facility_ids` mempertahankan, fasilitas invalid/nonaktif ditolak, response memuat `facilities`.
+- Analytics: KPI revenue/gross/outstanding dari booking confirmed + cancelled count/passenger/avg, trend day/week/month + `date_basis=created_at`, breakdown marketing/tipe kendaraan/alokasi revenue/kendaraan/payments/destinasi/fasilitas, utilisasi hari kalender dengan kendaraan aktif/nonaktif, filter marketing/tipe/status, default bulan berjalan Asia/Jakarta, validasi `to >= from`/granularity/date_basis, crew 403, guest 401.
 
 ## 9. Milestone
 
@@ -593,12 +610,13 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Kwitansi PDF (`GET /bookings/{id}/kwitansi/pdf`) dan SPJ PDF (`GET /schedules/{id}/spj/pdf`) memakai data builder yang sama dengan JSON, template Blade A4, logo base64 (kwitansi memuat kolom Harga/DP/Pelunasan): selesai.
 - Settle/pelunasan booking (`POST /bookings/{id}/settle`, permission `bookings.update`) mencatat `settlement_amount` tanpa menimpa `dp_amount`, idempoten, schedule/status tetap; `paid_amount`/`remaining_amount`/`payment_status` dihitung dari DP + pelunasan: selesai.
 - Bulk settle (`POST /bookings/bulk-settle`, maks. 100, atomik): selesai.
+- Analytics overview (`GET /analytics/overview`, permission `analytics.view`) KPI/trend/breakdown booking, revenue dari `paid_amount` confirmed, utilisasi kendaraan active: selesai.
 - Dependensi PDF: `barryvdh/laravel-dompdf:^3.1`; image Docker & CI memasang ekstensi `gd`.
 - Tagline perusahaan (`company_settings.tagline`) di admin & publik: selesai.
 - Master fasilitas (`GET/POST /facilities`, `GET/PUT/DELETE /facilities/{id}`) + `facility_ids` per booking (`booking_facilities`): selesai.
 - Migrasi baru: `booking_vehicles.price`, `booking_vehicles.dp_amount`, `booking_vehicles.settlement_amount`, `bookings.settlement_amount`, `bookings.booking_code` (unik), `company_settings.tagline`.
 - Seeder role + superadmin (password production wajib diisi): selesai.
-- Test: `php artisan test` → 157 passed.
+- Test: `php artisan test` → 165 passed.
 - Full reset production 8 Des 2026 dan reset ulang 9 Des 2026: akun `admin@mitratrans.com` (superadmin) + `crew@mitratrans.com` (crew); kendaraan, tipe kendaraan, crew, jadwal, booking, lampiran/file dihapus; role/permission, company settings, public-schedule settings, dan 4 master fasilitas dipertahankan. Backup terbaru `db-20261209-095359.dump`; restore check OK.
 - Deviasi/penyesuaian saat implementasi:
   - Admin diberi `roles.view` agar bisa memilih role saat membuat user; CRUD role tetap hanya superadmin.

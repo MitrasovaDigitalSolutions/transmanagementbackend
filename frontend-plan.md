@@ -124,6 +124,7 @@ API_URL=http://43.157.197.42:8090/api/v1
 
 Catatan:
 
+- `analytics.view` hanya untuk superadmin & admin; crew tidak punya (403).
 - Admin boleh **melihat** daftar role (untuk memilih role saat membuat user), tetapi tidak boleh CRUD role/permission.
 - Hanya superadmin yang boleh memberi role `superadmin`, mengubah, atau menghapus akun superadmin.
 - Role `superadmin` tidak bisa diubah/dihapus; minimal satu akun superadmin harus ada.
@@ -461,6 +462,17 @@ Aturan:
 - Hapus: `DELETE /facilities/{id}`; 422 jika fasilitas sudah dipakai booking. Nonaktifkan (`is_active=false`) sebagai alternatif agar tidak muncul di pilihan booking.
 - Fasilitas dipakai sebagai multi-select per booking, bukan per bus.
 
+### 8.15 Analytics / Dashboard Chart (admin/superadmin)
+
+- Endpoint: `GET /analytics/overview` dengan permission `analytics.view` (crew 403). Query: `from`, `to` (YYYY-MM-DD, inklusif, default awal/akhir bulan berjalan Asia/Jakarta), `granularity` (`day|week|month`, default `day`), `date_basis` (`start_date|created_at`, default `start_date`), `marketing_id`, `vehicle_type_id`, `status` (`confirmed|cancelled`). `to < from` → 422.
+- Respons `data`: `period { from, to, granularity, date_basis }`; `kpi { bookings_total, bookings_confirmed, bookings_cancelled, gross_booking_value, revenue, outstanding, average_booking_value, passengers, fleet_utilization_pct }`; `trend: [{ period, bookings, cancelled, gross_booking_value, revenue, outstanding }]`; `marketing: [{ id,name,bookings,cancelled,gross_booking_value,revenue,outstanding,avg_booking_value }]`; `vehicle_types: [{ id,name,bookings,gross_booking_value,revenue }]`; `vehicles: [{ id,code,name,vehicle_type,bookings,gross_booking_value,booked_days,utilization_pct }]`; `payments: [{ status,count,paid_amount,outstanding }]`; `destinations: [{ destination,bookings,gross_booking_value,revenue }]`; `facilities: [{ id,name,bookings }]`.
+- `trend.period` = `Y-m-d` (day), `YYYY-Www` ISO (week, mis. `2026-W49`), `Y-m` (month). Bucket tanpa data berisi nol.
+- Definisi revenue: revenue = `paid_amount` (`dp_amount + settlement_amount`) booking **confirmed**; gross = `total_price`; outstanding = `remaining_amount`. Booking cancelled hanya menambah `bookings_cancelled`/`cancelled`, tidak pernah revenue/gross/outstanding. Status bayar (`paid`/`dp_paid`/`unpaid`) dari accessor booking.
+- Batasan: tidak ada riwayat tanggal pembayaran; revenue adalah posisi terbayar saat ini dan ditempatkan pada periode `date_basis`. Ganti `date_basis`/periode untuk melihat sudut pandang berbeda. Revenue tipe kendaraan dialokasikan proporsional terhadap harga bus dalam booking (bisa dibulatkan beberapa rupiah); revenue per kendaraan tidak tersedia.
+- Utilisasi: `fleet_utilization_pct` dan `vehicles[].utilization_pct` memakai hari kalender penuh dan hanya kendaraan `active`. Pasangan kendaraan/tanggal berstatus `booked` di luar rentang tidak dihitung.
+- Chart yang disarankan: line/bar `trend` (revenue vs gross, garis kedua cancelled), donut `payments` atau `vehicle_types`, bar horizontal `marketing` (revenue, avg), bar `destinations`, bar `vehicles` (utilization_pct), tabel kecil `facilities`. KPI cards: revenue, outstanding, bookings confirmed/total, avg booking value, passengers, fleet utilization.
+- Tanpa data: KPI nol dan array breakdown kosong; trend tetap berisi bucket nol sesuai rentang. Jangan tampilkan error.
+
 ## 9. Kontrak API Ringkas
 
 ### Wrapper
@@ -643,6 +655,7 @@ Catatan: `path` internal attachment tidak perlu dipakai di UI; gunakan `url`.
 | GET | `/facilities/{id}` | `facilities.view` | Detail fasilitas |
 | PUT | `/facilities/{id}` | `facilities.update` | Update parsial |
 | DELETE | `/facilities/{id}` | `facilities.delete` | 422 jika dipakai booking |
+| GET | `/analytics/overview` | `analytics.view` | KPI + trend + breakdown booking untuk dashboard; filter `from,to,granularity,date_basis,marketing_id,vehicle_type_id,status` |
 | GET | `/public/schedules` | publik | Jadwal publik; filter `date` atau `from`+`to`, `per_page` |
 | GET | `/public/vehicles` | publik | Kendaraan aktif; urut `code`, tanpa pagination |
 | GET | `/public/company` | publik | Nama, tagline, logo, bank, alamat kantor untuk landing page |

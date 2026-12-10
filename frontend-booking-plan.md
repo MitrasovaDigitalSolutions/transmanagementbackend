@@ -387,6 +387,40 @@ Versi PDF: `GET /bookings/{id}/kwitansi/pdf` dan `GET /schedules/{id}/spj/pdf`. 
 
 Jadwal manual tanpa `booking_id` membalas `422` dengan pesan ramah (JSON maupun PDF). Gunakan tombol "Cetak Kwitansi" di detail booking dan "Cetak SPJ" di baris schedule/timeline per bus; arahkan tombol ke endpoint `/pdf` untuk download langsung, atau tetap render dari JSON jika butuh tampilan kustom.
 
+### 5.8 Analytics overview
+
+`GET /api/v1/analytics/overview` (permission `analytics.view`; crew 403) untuk dashboard/chart booking.
+
+Query: `from`, `to` (YYYY-MM-DD, inklusif, default awal/akhir bulan berjalan Asia/Jakarta), `granularity=day|week|month` (default `day`), `date_basis=start_date|created_at` (default `start_date`), `marketing_id`, `vehicle_type_id`, `status=confirmed|cancelled`. `to < from` → 422.
+
+```json
+{
+  "success": true,
+  "data": {
+    "period": { "from": "2026-12-01", "to": "2026-12-31", "granularity": "day", "date_basis": "start_date" },
+    "kpi": {
+      "bookings_total": 10, "bookings_confirmed": 9, "bookings_cancelled": 1,
+      "gross_booking_value": 45000000, "revenue": 22000000, "outstanding": 23000000,
+      "average_booking_value": 5000000, "passengers": 180, "fleet_utilization_pct": 42.15
+    },
+    "trend": [ { "period": "2026-12-01", "bookings": 2, "cancelled": 0, "gross_booking_value": 9000000, "revenue": 4000000, "outstanding": 5000000 } ],
+    "marketing": [ { "id": 1, "name": "Mita", "bookings": 4, "cancelled": 0, "gross_booking_value": 20000000, "revenue": 9000000, "outstanding": 11000000, "avg_booking_value": 5000000 } ],
+    "vehicle_types": [ { "id": 1, "name": "Bus", "bookings": 6, "gross_booking_value": 30000000, "revenue": 15000000 } ],
+    "vehicles": [ { "id": 1, "code": "B-01", "name": "Bus B-01", "vehicle_type": "Bus", "bookings": 3, "gross_booking_value": 15000000, "booked_days": 8, "utilization_pct": 25.81 } ],
+    "payments": [ { "status": "unpaid", "count": 1, "paid_amount": 0, "outstanding": 5000000 } ],
+    "destinations": [ { "destination": "Bandung", "bookings": 3, "gross_booking_value": 15000000, "revenue": 7000000 } ],
+    "facilities": [ { "id": 1, "name": "AC", "bookings": 4 } ]
+  }
+}
+```
+
+- Revenue = `paid_amount` (`dp_amount + settlement_amount`) booking **confirmed**; gross = `total_price` confirmed; outstanding = `remaining_amount` confirmed. Cancelled hanya menambah `bookings_cancelled`/`cancelled` di trend & marketing. Status bayar dari accessor `paid`/`dp_paid`/`unpaid`.
+- `trend.period`: `Y-m-d`, ISO week `YYYY-Www` (mis. `2026-W49`), atau `Y-m`. Bucket kosong bernilai nol; breakdown tanpa data = array kosong.
+- Utilisasi memakai semua hari kalender dan kendaraan `active` saja; `vehicles[].utilization_pct` = booked_days / jumlah hari.
+- Revenue `vehicle_types` dialokasikan proporsional terhadap harga bus dalam booking (bisa selisih pembulatan beberapa rupiah); revenue per kendaraan tidak dihitung (pakai gross per kendaraan).
+- Chart yang disarankan: line revenue vs gross di `trend`, bar `bookings`/`cancelled`; donut `payments` dan `vehicle_types`; bar horizontal `marketing` dan `destinations`; bar `vehicles.utilization_pct`; KPI cards revenue/outstanding/avg/passengers/utilization.
+- **Batasan**: belum ada riwayat tanggal pembayaran, jadi revenue adalah posisi terbayar saat ini dan ditempatkan pada periode `date_basis`, bukan arus kas per tanggal bayar. Jangan totalkan revenue per booking/tipe kendaraan sebagai kas aktual.
+
 ## 6. Form booking
 
 Urutan field yang disarankan:
@@ -535,6 +569,7 @@ sebagai berhasil jika response bukan `201`.
 - Satu marketing per booking; marketing boleh crew aktif mana pun.
 - Satu driver dan satu kondektur per bus, keduanya opsional.
 - Harga/DP/pelunasan integer rupiah per bus; belum ada payment gateway/riwayat transaksi pembayaran. "Tandai Lunas" mencatat nominal pelunasan (`settlement_amount`) tanpa menimpa DP, bukan mencatat pembayaran.
+- Analytics memakai `paid_amount` saat ini (bukan arus kas per tanggal bayar) dan ditempatkan pada periode `date_basis`; belum ada riwayat tanggal pembayaran.
 - Reschedule/perubahan bus/crew lewat PUT atomik; booking ID stabil, schedule ID boleh berubah. Cancel tetap seluruh booking.
 - Cancel = seluruh booking, bukan per bus.
 - Setelah full reset production, data operasional kosong; akun admin/crew dipertahankan.

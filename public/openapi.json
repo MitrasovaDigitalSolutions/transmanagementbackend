@@ -70,6 +70,264 @@
                 "security": []
             }
         },
+        "/api/v1/analytics/overview": {
+            "get": {
+                "operationId": "analytics.overview",
+                "tags": [
+                    "Analytics"
+                ],
+                "parameters": [
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date-time"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date-time"
+                        }
+                    },
+                    {
+                        "name": "granularity",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "day",
+                                "week",
+                                "month",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "date_basis",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "start_date",
+                                "created_at",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "marketing_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "vehicle_type_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "confirmed",
+                                "cancelled",
+                                null
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "period": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "from": {
+                                                            "type": "string"
+                                                        },
+                                                        "to": {
+                                                            "type": "string"
+                                                        },
+                                                        "granularity": {
+                                                            "anyOf": [
+                                                                {
+                                                                    "type": "string"
+                                                                },
+                                                                {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "day"
+                                                                    ]
+                                                                }
+                                                            ]
+                                                        },
+                                                        "date_basis": {
+                                                            "anyOf": [
+                                                                {
+                                                                    "type": "string"
+                                                                },
+                                                                {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "start_date"
+                                                                    ]
+                                                                }
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "from",
+                                                        "to",
+                                                        "granularity",
+                                                        "date_basis"
+                                                    ]
+                                                },
+                                                "kpi": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "bookings_total": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "bookings_confirmed": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "bookings_cancelled": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "gross_booking_value": {
+                                                            "type": "integer"
+                                                        },
+                                                        "revenue": {
+                                                            "type": "integer"
+                                                        },
+                                                        "outstanding": {
+                                                            "type": "integer"
+                                                        },
+                                                        "average_booking_value": {
+                                                            "type": "integer"
+                                                        },
+                                                        "passengers": {
+                                                            "type": "integer"
+                                                        },
+                                                        "fleet_utilization_pct": {
+                                                            "type": "number"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "bookings_total",
+                                                        "bookings_confirmed",
+                                                        "bookings_cancelled",
+                                                        "gross_booking_value",
+                                                        "revenue",
+                                                        "outstanding",
+                                                        "average_booking_value",
+                                                        "passengers",
+                                                        "fleet_utilization_pct"
+                                                    ]
+                                                },
+                                                "trend": {
+                                                    "type": "array",
+                                                    "items": []
+                                                },
+                                                "marketing": {
+                                                    "type": "array",
+                                                    "items": []
+                                                },
+                                                "vehicle_types": {
+                                                    "type": "array",
+                                                    "items": []
+                                                },
+                                                "vehicles": {
+                                                    "type": "array",
+                                                    "items": []
+                                                },
+                                                "payments": {
+                                                    "type": "array",
+                                                    "items": []
+                                                },
+                                                "destinations": {
+                                                    "type": "array",
+                                                    "items": []
+                                                },
+                                                "facilities": {
+                                                    "type": "array",
+                                                    "items": []
+                                                }
+                                            },
+                                            "required": [
+                                                "period",
+                                                "kpi",
+                                                "trend",
+                                                "marketing",
+                                                "vehicle_types",
+                                                "vehicles",
+                                                "payments",
+                                                "destinations",
+                                                "facilities"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/api/v1/vehicles/{vehicle}/attachments": {
             "post": {
                 "operationId": "attachment.storeForVehicle",

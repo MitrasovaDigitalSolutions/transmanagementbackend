@@ -76,6 +76,7 @@ Base URL: `/api/v1`. Kirim header `Authorization: Bearer <token>` untuk endpoint
 | User | `GET/POST /users`, `GET/PUT/DELETE /users/{id}` |
 | Role | `GET/POST /roles`, `GET/PUT/DELETE /roles/{id}`, `GET /permissions` |
 | Media | `GET /media`, `PUT /media/{id}`, `POST /media/{id}/replace`, `DELETE /media/{id}` |
+| Analitik | `GET /analytics/overview` (permission `analytics.view`) |
 | File dokumen | `GET /attachments/{id}/file` (signed URL, 30 menit) |
 
 Crew tidak punya tipe; role driver/kondektur/marketing ditentukan saat booking atau jadwal manual. SIM hanya data inventaris opsional; `has_sim` menandai kelengkapan SIM untuk informasi UI, bukan syarat penugasan.
@@ -147,6 +148,21 @@ Hanya superadmin yang bisa memberi role `superadmin` atau mengubah/menghapus aku
 - `GET /bookings/{id}/kwitansi/pdf` dan `GET /schedules/{id}/spj/pdf` (permission `bookings.view`) mengembalikan file `application/pdf` dengan nama `kwitansi-{booking_code}.pdf` dan `spj-{booking_code}-{vehicle_code}.pdf`. Keduanya memakai data builder yang sama dengan JSON; logo perusahaan dikirim sebagai base64 agar tampil di PDF. Jadwal manual tanpa booking tetap 422.
 - PDF dibuat dengan `barryvdh/laravel-dompdf` (`^3.1`). Runtime butuh ekstensi PHP `gd` (render logo), `dom`, dan `mbstring`; image production sudah memasang `gd` beserta `libpng`, `libjpeg`, dan `libfreetype`.
 - Kontrak frontend: [frontend-booking-plan.md](frontend-booking-plan.md).
+
+## Analitik
+
+`GET /analytics/overview` (permission `analytics.view`, admin/superadmin; crew 403) mengembalikan KPI, tren, dan breakdown booking untuk grafik dashboard. Query opsional: `from`, `to` (tanggal inklusif, default awal/akhir bulan berjalan Asia/Jakarta), `granularity` (`day|week|month`, default `day`), `date_basis` (`start_date|created_at`, default `start_date`), `marketing_id`, `vehicle_type_id`, `status` (`confirmed|cancelled`). `to` harus >= `from`.
+
+Definisi revenue:
+
+- **Revenue** = `paid_amount` (`dp_amount + settlement_amount`) booking **confirmed**.
+- **Gross booking value** = `total_price` booking confirmed.
+- **Outstanding** = `remaining_amount` booking confirmed.
+- Booking `cancelled` hanya masuk hitungan `bookings_cancelled` (dan `cancelled` di trend/marketing), tidak pernah ke revenue/gross/outstanding.
+- Belum ada riwayat tanggal pembayaran; revenue adalah posisi terbayar saat ini, ditempatkan pada periode menurut `date_basis`.
+- Status `paid`/`dp_paid`/`unpaid` memakai accessor `payment_status` booking.
+- Revenue per tipe kendaraan dialokasikan proporsional terhadap harga bus dalam booking (dibulatkan); revenue per kendaraan tidak dihitung. Utilisasi memakai semua hari kalender dan hanya kendaraan `active`.
+- Tanpa data: KPI nol dan array kosong (trend tetap berisi bucket nol sesuai rentang), bukan error.
 
 ## Media
 
