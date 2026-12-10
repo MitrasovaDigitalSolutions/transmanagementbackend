@@ -10,7 +10,7 @@ Backend API untuk mengelola armada kendaraan (bukan hanya bus), crew, jadwal ket
 - Auth token (Sanctum), user admin/operator/crew.
 - Master tipe kendaraan (bus, elf, hiace, MPV, dll).
 - CRUD kendaraan, crew, jadwal.
-- Booking multi-bus: customer inline, marketing wajib, harga + DP per bus, total/DP booking dihitung server.
+- Booking multi-bus: customer inline, marketing wajib, harga + DP + pelunasan per bus, total/DP/settlement booking dihitung server, riwayat DP tidak ditimpa saat settle.
 - Upload thumbnail kendaraan + dokumen penting (STNK/KIR) dan dokumen crew (foto SIM).
 - Gallery media: lihat/cari semua gambar & dokumen, ganti file, edit label, hapus.
 - Tampilan jadwal per kendaraan (kalender) dan per hari (kendaraan mana yang ready).
@@ -148,12 +148,13 @@ Constraint & index:
 | passenger_count | unsignedInteger, nullable | jumlah penumpang; >= 1 |
 | total_price | unsignedBigInteger | rupiah bulat; dihitung dari jumlah `booking_vehicles.price` |
 | dp_amount | unsignedBigInteger | default 0; hasil jumlah `booking_vehicles.dp_amount` |
+| settlement_amount | unsignedBigInteger | default 0; hasil jumlah `booking_vehicles.settlement_amount` (pelunasan, bukan DP) |
 | status | string | `confirmed` / `cancelled` |
 | notes | text, nullable | |
 | created_by | FK users, nullable | null on delete |
 | timestamps | | |
 
-Accessor: `remaining_amount`, `payment_status` (`unpaid` / `dp_paid` / `paid`).
+Accessor: `remaining_amount` (`max(total_price - dp_amount - settlement_amount, 0)`), `paid_amount` (`dp_amount + settlement_amount`), `payment_status` (`unpaid` / `dp_paid` / `paid`).
 
 ### booking_vehicles
 | Kolom | Tipe | Aturan |
@@ -165,6 +166,7 @@ Accessor: `remaining_amount`, `payment_status` (`unpaid` / `dp_paid` / `paid`).
 | kondektur_id | FK crews, nullable | crew aktif |
 | price | unsignedBigInteger | default 0; harga per armada (rupiah) |
 | dp_amount | unsignedBigInteger | default 0; DP per armada (rupiah); <= price |
+| settlement_amount | unsignedBigInteger | default 0; pelunasan per armada (rupiah); hanya diisi lewat settle |
 | timestamps | | |
 
 Constraint: unik `(booking_id, vehicle_id)`.
@@ -367,10 +369,10 @@ Kendaraan tanpa record dianggap `ready` tapi `is_recorded=false`, supaya fronten
 | :--- | :--- | :--- | :--- |
 | GET | `/bookings?status=&from=&to=&q=&vehicle_id=&marketing_id=&sort=&direction=&per_page=` | `bookings.view` | List booking + relasi; `sort=start_date\|created_at`, `direction=asc\|desc` |
 | POST | `/bookings` | `bookings.create` | Buat booking multi-bus (harga + DP per bus) + schedule + `booking_code` |
-| GET | `/bookings/{id}` | `bookings.view` | Detail booking, bus (termasuk harga/DP), crew, schedule |
-| GET | `/bookings/{id}/kwitansi` | `bookings.view` | JSON kwitansi (perusahaan, customer, bus + harga/DP, total/DP) |
+| GET | `/bookings/{id}` | `bookings.view` | Detail booking, bus (termasuk harga/DP/pelunasan), crew, schedule |
+| GET | `/bookings/{id}/kwitansi` | `bookings.view` | JSON kwitansi (perusahaan, customer, bus + harga/DP/pelunasan, total/DP/pelunasan/sisa) |
 | GET | `/bookings/{id}/kwitansi/pdf` | `bookings.view` | Download PDF kwitansi dari data yang sama |
-| POST | `/bookings/{id}/settle` | `bookings.update` | Tandai lunas: DP tiap bus = harga, DP booking = total (transaksi) |
+| POST | `/bookings/{id}/settle` | `bookings.update` | Catat pelunasan: settlement tiap bus = max(harga - DP, 0), settlement booking = jumlah; DP tidak berubah (transaksi) |
 | POST | `/bookings/bulk-settle` | `bookings.update` | Lunasi beberapa booking sekaligus; atomik, maks. 100 ID |
 | PUT | `/bookings/{id}` | `bookings.update` | Edit booking termasuk tanggal/bus/harga/DP/crew per bus (atomik) |
 | DELETE | `/bookings/{id}` | `bookings.delete` | Cancel seluruh booking |
@@ -411,17 +413,17 @@ Perilaku:
 - Customer disimpan inline; marketing wajib, boleh crew aktif mana pun.
 - `passenger_count` opsional (integer >= 1), ikut di response booking dan tidak memengaruhi lock/rebuild schedule.
 - `facility_ids` opsional (array id fasilitas aktif, unik); disinkronkan ke `booking_facilities` dalam transaksi yang sama. Fasilitas per booking, bukan per bus. Response booking memuat `facilities: [{ id, name }]`; `PUT` tanpa `facility_ids` mempertahankan fasilitas lama.
-- Harga dan DP diisi per bus (`vehicles[].price`, `vehicles[].dp_amount`); harga wajib, DP opsional default 0. `total_price` dan `dp_amount` booking dihitung server sebagai jumlah nilai per bus dan tidak diterima sebagai input.
-- DP per bus tidak boleh melebihi harga bus tersebut (error `vehicles.{index}.dp_amount`). DP total boleh 0 atau parsial.
+- Harga dan DP diisi per bus (`vehicles[].price`, `vehicles[].dp_amount`); harga wajib, DP opsional default 0. `total_price` dan `dp_amount` booking dihitung server sebagai jumlah nilai per bus dan tidak diterima sebagai input. `settlement_amount` tidak bisa ditulis klien (hanya lewat settle).
+- DP per bus tidak boleh melebihi harga bus tersebut (error `vehicles.{index}.dp_amount`). DP total boleh 0 atau parsial. `payment_status` memakai `paid_amount` (`dp_amount + settlement_amount`); `remaining_amount` = `max(total_price - paid_amount, 0)`.
 - Driver/kondektur per bus opsional; keduanya cukup crew aktif. SIM hanya inventaris opsional.
 - Satu schedule dibuat per bus per tanggal dengan status `booked` dan `booking_id`.
 - Cek bentrok bus/crew dalam transaksi; jika gagal, seluruh booking rollback.
 - Schedule `booked` tidak bisa diubah/dihapus lewat `/schedules`.
-- `PUT /bookings/{id}` bisa mengubah header (customer/marketing/jam/tujuan/catatan) dan juga tanggal, bus, harga/DP per bus, serta driver/kondektur per bus. Jika `vehicles` dikirim, `total_price`/`dp_amount` dihitung ulang dari per bus dan item lama tanpa `dp_amount` mempertahankan DP-nya (item baru default 0). Jika tanggal atau bus/crew berubah, semua schedule booking dihapus lalu dibuat ulang dalam satu transaksi; booking ID tetap. Schedule `ready` yang belum terpakai boleh dipakai ulang; konflik bus/crew 422 dan me-rollback ke data lama.
+- `PUT /bookings/{id}` bisa mengubah header (customer/marketing/jam/tujuan/catatan) dan juga tanggal, bus, harga/DP per bus, serta driver/kondektur per bus. Jika `vehicles` dikirim, `total_price`/`dp_amount` dihitung ulang dari per bus dan item lama tanpa `dp_amount` mempertahankan DP-nya (item baru default 0); `settlement_amount` per bus dipertahankan sebagai riwayat (bus baru default 0) dan `settlement_amount` booking = jumlah nilai per bus. Jika tanggal atau bus/crew berubah, semua schedule booking dihapus lalu dibuat ulang dalam satu transaksi; booking ID tetap. Schedule `ready` yang belum terpakai boleh dipakai ulang; konflik bus/crew 422 dan me-rollback ke data lama.
 - `DELETE /bookings/{id}` cancel seluruh booking, menghapus semua schedule-nya, dan menyimpan history booking `cancelled`.
-- `POST /bookings/{id}/settle` menandai booking lunas: semua DP bus disetel ke harga bus dan DP booking ke total harga dalam satu transaksi, tanpa mengubah schedule atau status `confirmed`. Booking `cancelled` dan booking tanpa harga (`total_price <= 0`) dibalas 422; booking yang sudah `paid` tetap 200 idempoten dengan pesan `Booking sudah lunas.`
-- `POST /bookings/bulk-settle` body `{booking_ids:[...]}` (maks. 100) memproses banyak booking atomik; booking `paid` dilewati, booking cancelled/tanpa harga membatalkan seluruh proses. Response `meta.settled` dan `meta.already_paid`.
-- Customer/harga/DP/marketing tidak diekspos di endpoint publik.
+- `POST /bookings/{id}/settle` mencatat pelunasan tanpa menimpa DP: setiap `booking_vehicles.settlement_amount` = `max(price - dp_amount, 0)` dan `bookings.settlement_amount` = jumlah nilai per bus dalam satu transaksi, tanpa mengubah schedule atau status `confirmed`. Booking `cancelled` dan booking tanpa harga (`total_price <= 0`) dibalas 422; booking yang sudah `paid` tetap 200 idempoten dengan pesan `Booking sudah lunas.` Response memuat DP + pelunasan + `paid_amount` per booking dan per bus.
+- `POST /bookings/bulk-settle` body `{booking_ids:[...]}` (maks. 100) memproses banyak booking atomik dengan aturan settle yang sama; booking `paid` dilewati, booking cancelled/tanpa harga membatalkan seluruh proses. Response `meta.settled` dan `meta.already_paid`.
+- Customer/harga/DP/pelunasan/marketing tidak diekspos di endpoint publik.
 
 ### Jadwal Publik & Pengaturan
 | Method | Path | Permission | Fungsi |
@@ -496,17 +498,17 @@ Perilaku:
 15. Gallery hanya menampilkan lampiran yang terdaftar di DB (bukan scan file liar).
 16. Hanya superadmin yang boleh memberi role `superadmin` atau mengubah/menghapus akun superadmin. Role `superadmin` sendiri tidak bisa diubah/dihapus, dan minimal satu akun superadmin harus tetap ada.
 17. Admin hanya boleh melihat daftar role (`roles.view`), tidak boleh CRUD role/permission.
-18. Booking wajib punya customer (nama + telepon), marketing aktif, tanggal, minimal satu bus, dan harga per bus (`vehicles.*.price`, integer >= 0). `total_price` dan `dp_amount` booking dihitung server dari jumlah nilai per bus; input keduanya diabaikan.
-19. DP per bus opsional (default 0) dan tidak boleh melebihi harga bus tersebut (`vehicles.{index}.dp_amount`). `payment_status` dihitung dari total DP booking terhadap total harga (`unpaid` / `dp_paid` / `paid`).
+18. Booking wajib punya customer (nama + telepon), marketing aktif, tanggal, minimal satu bus, dan harga per bus (`vehicles.*.price`, integer >= 0). `total_price`, `dp_amount`, dan `settlement_amount` booking dihitung server dari jumlah nilai per bus; input keduanya/tiga diabaikan.
+19. DP per bus opsional (default 0) dan tidak boleh melebihi harga bus tersebut (`vehicles.{index}.dp_amount`). `payment_status` dihitung dari `paid_amount` (`dp_amount + settlement_amount`) terhadap total harga: `unpaid` jika 0, `paid` jika >= total, selain itu `dp_paid`.
 20. Booking membuat schedule `booked` dan langsung mengunci schedule tersebut; edit/hapus schedule booking ditolak 422.
 21. Cancel booking membatalkan seluruh bus dan menghapus semua schedule terkait; booking tetap tersimpan sebagai history `cancelled`.
 22. Perubahan tanggal/bus/crew booking dilakukan lewat PUT dan membangun ulang schedule secara atomik; booking ID stabil, schedule ID boleh berubah, dan konflik me-rollback tanpa cancel/rebook.
 23. Fasilitas master bisa dihapus hanya jika belum dipakai booking (422). Fasilitas nonaktif tidak bisa dipilih saat create/update booking.
 24. Setiap booking punya `booking_code` unik `BK-{Ymd start_date}-{id 4 digit}` yang dibuat setelah insert dalam transaksi yang sama. Baris lama boleh null.
-25. `PUT /bookings/{id}`: jika `vehicles` dikirim, tiap bus wajib `price` dan menerima `dp_amount` opsional; total/DP booking dihitung ulang. Item lama tanpa `dp_amount` mempertahankan DP-nya, item baru default 0. Jika `vehicles` tidak dikirim, harga/DP/total tidak berubah; `dp_amount` di level booking diabaikan. Perubahan tanggal/bus/crew tetap rebuild schedule secara atomik.
-26. Kwitansi dan SPJ adalah endpoint JSON read-only (permission `bookings.view`), tidak mengubah lock schedule. Kwitansi per booking; SPJ per schedule (bus/tanggal). Crew tidak boleh mengakses karena tidak punya `bookings.view`.
+25. `PUT /bookings/{id}`: jika `vehicles` dikirim, tiap bus wajib `price` dan menerima `dp_amount` opsional; total/DP booking dihitung ulang. Item lama tanpa `dp_amount` mempertahankan DP-nya, item baru default 0; `settlement_amount` per bus dipertahankan (bus baru default 0) dan `settlement_amount` booking = jumlah nilai per bus. Jika `vehicles` tidak dikirim, harga/DP/total tidak berubah; `dp_amount`/`settlement_amount` di level booking diabaikan. Perubahan tanggal/bus/crew tetap rebuild schedule secara atomik.
+26. Kwitansi dan SPJ adalah endpoint JSON read-only (permission `bookings.view`), tidak mengubah lock schedule. Kwitansi per booking (memuat DP + pelunasan per bus dan total); SPJ per schedule (bus/tanggal). Crew tidak boleh mengakses karena tidak punya `bookings.view`.
 27. `GET /bookings` mendukung `sort=start_date|created_at` (default `start_date`) dan `direction=asc|desc` (default `desc`), divalidasi; filter lain tetap berlaku.
-28. `POST /bookings/{id}/settle` (permission `bookings.update`) melunasi booking dalam satu transaksi: setiap `booking_vehicles.dp_amount` = `price` dan `bookings.dp_amount` = `total_price`; schedule dan status booking tidak berubah. Booking `cancelled` atau `total_price <= 0` dibalas 422; booking `paid` idempoten 200.
+28. `POST /bookings/{id}/settle` (permission `bookings.update`) mencatat pelunasan dalam satu transaksi: setiap `booking_vehicles.settlement_amount` = `max(price - dp_amount, 0)` dan `bookings.settlement_amount` = jumlah nilai per bus; `dp_amount` tidak pernah diubah, schedule dan status booking tidak berubah. Booking `cancelled` atau `total_price <= 0` dibalas 422; booking `paid` idempoten 200.
 29. `POST /bookings/bulk-settle` memakai aturan settle yang sama untuk maksimal 100 booking; proses atomik dan rollback seluruhnya jika ada booking cancelled/tanpa harga. Booking yang sudah paid dilewati.
 
 ## 7. Struktur Folder
@@ -541,8 +543,8 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Lampiran: upload thumbnail & dokumen (fake Storage), thumbnail baru menggantikan lama, file non-image ditolak untuk thumbnail, PDF diterima untuk dokumen, hapus attachment menghapus file, crew read-only 403.
 - Gallery: list + search `q` & filter category, replace file (file lama hilang), edit label/expires_at, hapus, signed URL dokumen bisa diakses tanpa token dan expired setelah 30 menit.
 - User & role: CRUD, assign role, role dipakai tidak bisa dihapus, tidak bisa hapus diri sendiri.
-- Booking: create single/multi bus dengan harga + DP per armada, total/DP dihitung server, customer/marketing wajib, driver/kondektur opsional, DP 0/parsial/penuh + validasi DP per armada <= harga armada, konflik bus/crew rollback, update header (DP booking diabaikan), update harga/DP via `vehicles`, DP lama dipertahankan bila item tidak mengirim `dp_amount`, edit tanggal/bus/crew atomik + rollback konflik, crew per bus berlaku semua tanggal, booking ID stabil, `booking_code` format & unik, sort list, cancel seluruh booking, schedule lock, public schedule hanya thumbnail + crew toggle, crew 403, settle/lunas idempoten (422 cancelled/zero-price, schedule tetap), bulk settle atomik + hitungan settled/already_paid.
-- Print: kwitansi JSON (shape, harga + DP per bus, total/DP/sisa, `received_by_name`, permission admin 200/crew 403), SPJ JSON (shape, `spj_number`, driver/kondektur, permission admin 200/crew 403, jadwal manual tanpa booking 422), kwitansi PDF (kolom DP per bus, A4 satu halaman) & SPJ PDF (`application/pdf`, body `%PDF`, nama file aman, permission crew 403, jadwal manual tanpa booking 422).
+- Booking: create single/multi bus dengan harga + DP per armada, total/DP dihitung server, customer/marketing wajib, driver/kondektur opsional, DP 0/parsial/penuh + validasi DP per armada <= harga armada, konflik bus/crew rollback, update header (DP booking diabaikan), update harga/DP via `vehicles`, DP lama dipertahankan bila item tidak mengirim `dp_amount`, settlement per bus dipertahankan saat edit, edit tanggal/bus/crew atomik + rollback konflik, crew per bus berlaku semua tanggal, booking ID stabil, `booking_code` format & unik, sort list, cancel seluruh booking, schedule lock, public schedule hanya thumbnail + crew toggle, crew 403, settle/pelunasan idempoten tanpa menimpa DP (422 cancelled/zero-price, schedule tetap), bulk settle atomik + hitungan settled/already_paid.
+- Print: kwitansi JSON (shape, harga + DP + pelunasan per bus, total/DP/pelunasan/`paid_amount`/sisa, `received_by_name`, permission admin 200/crew 403), SPJ JSON (shape, `spj_number`, driver/kondektur, permission admin 200/crew 403, jadwal manual tanpa booking 422), kwitansi PDF (kolom Harga/DP/Pelunasan per bus, A4 satu halaman) & SPJ PDF (`application/pdf`, body `%PDF`, nama file aman, permission crew 403, jadwal manual tanpa booking 422).
 - Company setting: tagline default null, update, tampil di admin & publik, maks. 100 ditolak.
 - Fasilitas: CRUD, nama unik, filter `active`, delete ditolak jika dipakai booking, crew 403; booking create/update dengan `facility_ids`, update tanpa `facility_ids` mempertahankan, fasilitas invalid/nonaktif ditolak, response memuat `facilities`.
 
@@ -570,7 +572,7 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Thumbnail disajikan publik; dokumen lewat signed URL 30 menit. Belum ada virus scan/watermark.
 - Booking memakai customer inline (belum ada master customer), satu marketing per booking, dan satu driver + satu kondektur opsional per bus.
 - Booking mengunci schedule segera saat dibuat; edit tanggal/bus/crew memakai PUT atomik (rebuild schedule), cancel = seluruh booking. Belum ada partial cancel.
-- Harga/DP integer rupiah; belum ada payment gateway/riwayat pembayaran.
+- Harga/DP/pelunasan integer rupiah; belum ada payment gateway/riwayat pembayaran (settle hanya mencatat nominal pelunasan, bukan transaksi pembayaran).
 
 ## 11. Status Implementasi
 
@@ -584,13 +586,13 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Profil perusahaan (`GET/PUT /settings/company`, `POST/DELETE /settings/company/logo`, `GET /public/company`), termasuk bank & alamat kantor: selesai.
 - Booking (`GET/POST /bookings`, `GET/PUT/DELETE /bookings/{id}`), schedule lock, customer inline, marketing wajib, multi-bus, harga + DP per armada dengan total/DP dihitung, `passenger_count`, edit tanggal/bus/harga/DP/crew atomik, `booking_code`, sort list: selesai.
 - Kwitansi JSON (`GET /bookings/{id}/kwitansi`) dan SPJ JSON (`GET /schedules/{id}/spj`) dengan permission `bookings.view`: selesai.
-- Kwitansi PDF (`GET /bookings/{id}/kwitansi/pdf`) dan SPJ PDF (`GET /schedules/{id}/spj/pdf`) memakai data builder yang sama dengan JSON, template Blade A4, logo base64: selesai.
-- Settle/lunas booking (`POST /bookings/{id}/settle`, permission `bookings.update`), idempoten, schedule/status tetap: selesai.
+- Kwitansi PDF (`GET /bookings/{id}/kwitansi/pdf`) dan SPJ PDF (`GET /schedules/{id}/spj/pdf`) memakai data builder yang sama dengan JSON, template Blade A4, logo base64 (kwitansi memuat kolom Harga/DP/Pelunasan): selesai.
+- Settle/pelunasan booking (`POST /bookings/{id}/settle`, permission `bookings.update`) mencatat `settlement_amount` tanpa menimpa `dp_amount`, idempoten, schedule/status tetap; `paid_amount`/`remaining_amount`/`payment_status` dihitung dari DP + pelunasan: selesai.
 - Bulk settle (`POST /bookings/bulk-settle`, maks. 100, atomik): selesai.
 - Dependensi PDF: `barryvdh/laravel-dompdf:^3.1`; image Docker & CI memasang ekstensi `gd`.
 - Tagline perusahaan (`company_settings.tagline`) di admin & publik: selesai.
 - Master fasilitas (`GET/POST /facilities`, `GET/PUT/DELETE /facilities/{id}`) + `facility_ids` per booking (`booking_facilities`): selesai.
-- Migrasi baru: `booking_vehicles.price`, `booking_vehicles.dp_amount`, `bookings.booking_code` (unik), `company_settings.tagline`.
+- Migrasi baru: `booking_vehicles.price`, `booking_vehicles.dp_amount`, `booking_vehicles.settlement_amount`, `bookings.settlement_amount`, `bookings.booking_code` (unik), `company_settings.tagline`.
 - Seeder role + superadmin (password production wajib diisi): selesai.
 - Test: `php artisan test` → 146 passed.
 - Full reset production 8 Des 2026 dan reset ulang 9 Des 2026: akun `admin@mitratrans.com` (superadmin) + `crew@mitratrans.com` (crew); kendaraan, tipe kendaraan, crew, jadwal, booking, lampiran/file dihapus; role/permission, company settings, public-schedule settings, dan 4 master fasilitas dipertahankan. Backup terbaru `db-20261209-095359.dump`; restore check OK.

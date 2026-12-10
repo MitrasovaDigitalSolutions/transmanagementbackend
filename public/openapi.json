@@ -657,6 +657,12 @@
                                                     "dp_amount": {
                                                         "type": "integer"
                                                     },
+                                                    "settlement_amount": {
+                                                        "type": "integer"
+                                                    },
+                                                    "paid_amount": {
+                                                        "type": "integer"
+                                                    },
                                                     "remaining_amount": {
                                                         "type": "integer"
                                                     },
@@ -756,6 +762,9 @@
                                                                 },
                                                                 "dp_amount": {
                                                                     "type": "integer"
+                                                                },
+                                                                "settlement_amount": {
+                                                                    "type": "integer"
                                                                 }
                                                             },
                                                             "required": [
@@ -764,7 +773,8 @@
                                                                 "driver",
                                                                 "kondektur",
                                                                 "price",
-                                                                "dp_amount"
+                                                                "dp_amount",
+                                                                "settlement_amount"
                                                             ]
                                                         }
                                                     },
@@ -825,6 +835,8 @@
                                                     "passenger_count",
                                                     "total_price",
                                                     "dp_amount",
+                                                    "settlement_amount",
+                                                    "paid_amount",
                                                     "remaining_amount",
                                                     "payment_status",
                                                     "status",
@@ -1116,6 +1128,12 @@
                                                 "dp_amount": {
                                                     "type": "integer"
                                                 },
+                                                "settlement_amount": {
+                                                    "type": "integer"
+                                                },
+                                                "paid_amount": {
+                                                    "type": "integer"
+                                                },
                                                 "remaining_amount": {
                                                     "type": "integer"
                                                 },
@@ -1215,6 +1233,9 @@
                                                             },
                                                             "dp_amount": {
                                                                 "type": "integer"
+                                                            },
+                                                            "settlement_amount": {
+                                                                "type": "integer"
                                                             }
                                                         },
                                                         "required": [
@@ -1223,7 +1244,8 @@
                                                             "driver",
                                                             "kondektur",
                                                             "price",
-                                                            "dp_amount"
+                                                            "dp_amount",
+                                                            "settlement_amount"
                                                         ]
                                                     }
                                                 },
@@ -1284,6 +1306,8 @@
                                                 "passenger_count",
                                                 "total_price",
                                                 "dp_amount",
+                                                "settlement_amount",
+                                                "paid_amount",
                                                 "remaining_amount",
                                                 "payment_status",
                                                 "status",
@@ -1424,6 +1448,12 @@
                                                 "dp_amount": {
                                                     "type": "integer"
                                                 },
+                                                "settlement_amount": {
+                                                    "type": "integer"
+                                                },
+                                                "paid_amount": {
+                                                    "type": "integer"
+                                                },
                                                 "remaining_amount": {
                                                     "type": "integer"
                                                 },
@@ -1523,6 +1553,9 @@
                                                             },
                                                             "dp_amount": {
                                                                 "type": "integer"
+                                                            },
+                                                            "settlement_amount": {
+                                                                "type": "integer"
                                                             }
                                                         },
                                                         "required": [
@@ -1531,7 +1564,8 @@
                                                             "driver",
                                                             "kondektur",
                                                             "price",
-                                                            "dp_amount"
+                                                            "dp_amount",
+                                                            "settlement_amount"
                                                         ]
                                                     }
                                                 },
@@ -1592,6 +1626,8 @@
                                                 "passenger_count",
                                                 "total_price",
                                                 "dp_amount",
+                                                "settlement_amount",
+                                                "paid_amount",
                                                 "remaining_amount",
                                                 "payment_status",
                                                 "status",
@@ -1860,6 +1896,12 @@
                                                 "dp_amount": {
                                                     "type": "integer"
                                                 },
+                                                "settlement_amount": {
+                                                    "type": "integer"
+                                                },
+                                                "paid_amount": {
+                                                    "type": "integer"
+                                                },
                                                 "remaining_amount": {
                                                     "type": "integer"
                                                 },
@@ -1959,6 +2001,9 @@
                                                             },
                                                             "dp_amount": {
                                                                 "type": "integer"
+                                                            },
+                                                            "settlement_amount": {
+                                                                "type": "integer"
                                                             }
                                                         },
                                                         "required": [
@@ -1967,7 +2012,8 @@
                                                             "driver",
                                                             "kondektur",
                                                             "price",
-                                                            "dp_amount"
+                                                            "dp_amount",
+                                                            "settlement_amount"
                                                         ]
                                                     }
                                                 },
@@ -2028,6 +2074,8 @@
                                                 "passenger_count",
                                                 "total_price",
                                                 "dp_amount",
+                                                "settlement_amount",
+                                                "paid_amount",
                                                 "remaining_amount",
                                                 "payment_status",
                                                 "status",
@@ -2308,6 +2356,9 @@
                                                             },
                                                             "dp_amount": {
                                                                 "type": "integer"
+                                                            },
+                                                            "settlement_amount": {
+                                                                "type": "integer"
                                                             }
                                                         },
                                                         "required": [
@@ -2316,7 +2367,8 @@
                                                             "name",
                                                             "plate_number",
                                                             "price",
-                                                            "dp_amount"
+                                                            "dp_amount",
+                                                            "settlement_amount"
                                                         ]
                                                     }
                                                 },
@@ -2342,6 +2394,12 @@
                                                     "type": "integer"
                                                 },
                                                 "dp_amount": {
+                                                    "type": "integer"
+                                                },
+                                                "settlement_amount": {
+                                                    "type": "integer"
+                                                },
+                                                "paid_amount": {
                                                     "type": "integer"
                                                 },
                                                 "remaining_amount": {
@@ -2380,6 +2438,8 @@
                                                 "facilities",
                                                 "total_price",
                                                 "dp_amount",
+                                                "settlement_amount",
+                                                "paid_amount",
                                                 "remaining_amount",
                                                 "payment_status",
                                                 "received_by_name",
@@ -2674,6 +2734,12 @@
                                                         "dp_amount": {
                                                             "type": "integer"
                                                         },
+                                                        "settlement_amount": {
+                                                            "type": "integer"
+                                                        },
+                                                        "paid_amount": {
+                                                            "type": "integer"
+                                                        },
                                                         "remaining_amount": {
                                                             "type": "integer"
                                                         },
@@ -2773,6 +2839,9 @@
                                                                     },
                                                                     "dp_amount": {
                                                                         "type": "integer"
+                                                                    },
+                                                                    "settlement_amount": {
+                                                                        "type": "integer"
                                                                     }
                                                                 },
                                                                 "required": [
@@ -2781,7 +2850,8 @@
                                                                     "driver",
                                                                     "kondektur",
                                                                     "price",
-                                                                    "dp_amount"
+                                                                    "dp_amount",
+                                                                    "settlement_amount"
                                                                 ]
                                                             }
                                                         },
@@ -2842,6 +2912,8 @@
                                                         "passenger_count",
                                                         "total_price",
                                                         "dp_amount",
+                                                        "settlement_amount",
+                                                        "paid_amount",
                                                         "remaining_amount",
                                                         "payment_status",
                                                         "status",
@@ -2952,6 +3024,12 @@
                                                         "dp_amount": {
                                                             "type": "integer"
                                                         },
+                                                        "settlement_amount": {
+                                                            "type": "integer"
+                                                        },
+                                                        "paid_amount": {
+                                                            "type": "integer"
+                                                        },
                                                         "remaining_amount": {
                                                             "type": "integer"
                                                         },
@@ -3051,6 +3129,9 @@
                                                                     },
                                                                     "dp_amount": {
                                                                         "type": "integer"
+                                                                    },
+                                                                    "settlement_amount": {
+                                                                        "type": "integer"
                                                                     }
                                                                 },
                                                                 "required": [
@@ -3059,7 +3140,8 @@
                                                                     "driver",
                                                                     "kondektur",
                                                                     "price",
-                                                                    "dp_amount"
+                                                                    "dp_amount",
+                                                                    "settlement_amount"
                                                                 ]
                                                             }
                                                         },
@@ -3120,6 +3202,8 @@
                                                         "passenger_count",
                                                         "total_price",
                                                         "dp_amount",
+                                                        "settlement_amount",
+                                                        "paid_amount",
                                                         "remaining_amount",
                                                         "payment_status",
                                                         "status",

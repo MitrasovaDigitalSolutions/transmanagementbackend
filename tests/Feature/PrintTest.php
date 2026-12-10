@@ -67,9 +67,12 @@ class PrintTest extends TestCase
             ->assertJsonPath('data.vehicles.0.name', 'Bus B-01')
             ->assertJsonPath('data.vehicles.0.price', 5000000)
             ->assertJsonPath('data.vehicles.0.dp_amount', 1000000)
+            ->assertJsonPath('data.vehicles.0.settlement_amount', 0)
             ->assertJsonPath('data.facilities.0.name', 'Bantal')
             ->assertJsonPath('data.total_price', 5000000)
             ->assertJsonPath('data.dp_amount', 1000000)
+            ->assertJsonPath('data.settlement_amount', 0)
+            ->assertJsonPath('data.paid_amount', 1000000)
             ->assertJsonPath('data.remaining_amount', 4000000)
             ->assertJsonPath('data.payment_status', 'dp_paid')
             ->assertJsonPath('data.received_by_name', $marketing->name)
@@ -79,11 +82,24 @@ class PrintTest extends TestCase
                     'booking_code', 'customer_name', 'customer_phone', 'customer_email', 'customer_address',
                     'marketing', 'start_date', 'end_date', 'departure_time', 'destination', 'pickup_point',
                     'passenger_count', 'vehicles', 'facilities', 'total_price', 'dp_amount',
-                    'remaining_amount', 'payment_status', 'received_by_name', 'generated_at',
+                    'settlement_amount', 'paid_amount', 'remaining_amount', 'payment_status',
+                    'received_by_name', 'generated_at',
                 ],
             ]);
 
         $this->assertNotNull($response->json('data.generated_at'));
+
+        $this->postJson("/api/v1/bookings/{$booking->id}/settle")->assertOk();
+
+        $this->getJson("/api/v1/bookings/{$booking->id}/kwitansi")
+            ->assertOk()
+            ->assertJsonPath('data.vehicles.0.dp_amount', 1000000)
+            ->assertJsonPath('data.vehicles.0.settlement_amount', 4000000)
+            ->assertJsonPath('data.dp_amount', 1000000)
+            ->assertJsonPath('data.settlement_amount', 4000000)
+            ->assertJsonPath('data.paid_amount', 5000000)
+            ->assertJsonPath('data.remaining_amount', 0)
+            ->assertJsonPath('data.payment_status', 'paid');
     }
 
     public function test_kwitansi_requires_bookings_view_permission(): void

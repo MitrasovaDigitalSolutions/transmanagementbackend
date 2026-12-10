@@ -18,6 +18,7 @@ class BookingVehicle extends Model
         'kondektur_id',
         'price',
         'dp_amount',
+        'settlement_amount',
     ];
 
     protected function casts(): array
@@ -25,6 +26,7 @@ class BookingVehicle extends Model
         return [
             'price' => 'integer',
             'dp_amount' => 'integer',
+            'settlement_amount' => 'integer',
         ];
     }
 

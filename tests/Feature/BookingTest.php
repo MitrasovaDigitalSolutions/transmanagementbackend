@@ -613,26 +613,33 @@ class BookingTest extends TestCase
             ->assertJsonPath('data.id', $booking->id)
             ->assertJsonPath('data.status', 'confirmed')
             ->assertJsonPath('data.total_price', 8000000)
-            ->assertJsonPath('data.dp_amount', 8000000)
+            ->assertJsonPath('data.dp_amount', 1500000)
+            ->assertJsonPath('data.settlement_amount', 6500000)
+            ->assertJsonPath('data.paid_amount', 8000000)
             ->assertJsonPath('data.remaining_amount', 0)
             ->assertJsonPath('data.payment_status', 'paid')
-            ->assertJsonPath('data.vehicles.0.dp_amount', 5000000)
-            ->assertJsonPath('data.vehicles.1.dp_amount', 3000000)
+            ->assertJsonPath('data.vehicles.0.dp_amount', 1000000)
+            ->assertJsonPath('data.vehicles.0.settlement_amount', 4000000)
+            ->assertJsonPath('data.vehicles.1.dp_amount', 500000)
+            ->assertJsonPath('data.vehicles.1.settlement_amount', 2500000)
             ->assertJsonCount(6, 'data.schedules');
 
         $this->assertDatabaseHas('booking_vehicles', [
             'booking_id' => $booking->id,
             'vehicle_id' => $first->id,
-            'dp_amount' => 5000000,
+            'dp_amount' => 1000000,
+            'settlement_amount' => 4000000,
         ]);
         $this->assertDatabaseHas('booking_vehicles', [
             'booking_id' => $booking->id,
             'vehicle_id' => $second->id,
-            'dp_amount' => 3000000,
+            'dp_amount' => 500000,
+            'settlement_amount' => 2500000,
         ]);
         $this->assertDatabaseHas('bookings', [
             'id' => $booking->id,
-            'dp_amount' => 8000000,
+            'dp_amount' => 1500000,
+            'settlement_amount' => 6500000,
             'status' => 'confirmed',
         ]);
         $this->assertSame(
@@ -640,6 +647,85 @@ class BookingTest extends TestCase
             Schedule::where('booking_id', $booking->id)->pluck('id')->sort()->values()->all()
         );
         $this->assertSame(6, Schedule::where('booking_id', $booking->id)->where('status', 'booked')->count());
+    }
+
+    public function test_settle_preserves_dp_history_and_zeroes_remaining(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('kondektur');
+
+        $booking = $this->createBooking($marketing, $vehicle, [
+            'vehicles' => [['vehicle_id' => $vehicle->id, 'price' => 5000000, 'dp_amount' => 1200000]],
+        ]);
+
+        $this->postJson("/api/v1/bookings/{$booking->id}/settle")->assertOk();
+
+        $fresh = $booking->fresh();
+        $this->assertSame(1200000, $fresh->dp_amount);
+        $this->assertSame(3800000, $fresh->settlement_amount);
+        $this->assertSame(5000000, $fresh->paid_amount);
+        $this->assertSame(0, $fresh->remaining_amount);
+        $this->assertSame('paid', $fresh->payment_status);
+
+        $this->assertDatabaseHas('booking_vehicles', [
+            'booking_id' => $booking->id,
+            'vehicle_id' => $vehicle->id,
+            'dp_amount' => 1200000,
+            'settlement_amount' => 3800000,
+        ]);
+    }
+
+    public function test_update_after_settle_keeps_settlement_history(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('kondektur');
+
+        $booking = $this->createBooking($marketing, $vehicle, [
+            'vehicles' => [['vehicle_id' => $vehicle->id, 'price' => 5000000, 'dp_amount' => 1200000]],
+        ]);
+
+        $this->postJson("/api/v1/bookings/{$booking->id}/settle")->assertOk();
+
+        $this->putJson("/api/v1/bookings/{$booking->id}", [
+            'vehicles' => [['vehicle_id' => $vehicle->id, 'price' => 6000000]],
+        ])->assertOk()
+            ->assertJsonPath('data.total_price', 6000000)
+            ->assertJsonPath('data.dp_amount', 1200000)
+            ->assertJsonPath('data.settlement_amount', 3800000)
+            ->assertJsonPath('data.paid_amount', 5000000)
+            ->assertJsonPath('data.remaining_amount', 1000000)
+            ->assertJsonPath('data.payment_status', 'dp_paid');
+
+        $this->assertDatabaseHas('booking_vehicles', [
+            'booking_id' => $booking->id,
+            'vehicle_id' => $vehicle->id,
+            'price' => 6000000,
+            'dp_amount' => 1200000,
+            'settlement_amount' => 3800000,
+        ]);
+    }
+
+    public function test_settlement_amount_is_not_client_writable(): void
+    {
+        $this->actingAsAdmin();
+
+        $vehicle = $this->makeVehicle('B-01');
+        $marketing = $this->makeCrew('kondektur');
+
+        $this->postJson('/api/v1/bookings', $this->payload([
+            'marketing_id' => $marketing->id,
+            'settlement_amount' => 4000000,
+            'vehicles' => [['vehicle_id' => $vehicle->id, 'dp_amount' => 1000000, 'settlement_amount' => 4000000]],
+        ]))->assertCreated()
+            ->assertJsonPath('data.settlement_amount', 0)
+            ->assertJsonPath('data.vehicles.0.settlement_amount', 0);
+
+        $this->assertDatabaseHas('bookings', ['settlement_amount' => 0]);
+        $this->assertDatabaseHas('booking_vehicles', ['settlement_amount' => 0]);
     }
 
     public function test_settle_fully_paid_booking_is_idempotent(): void
@@ -660,9 +746,12 @@ class BookingTest extends TestCase
             ->assertJsonPath('success', true)
             ->assertJsonPath('message', 'Booking sudah lunas.')
             ->assertJsonPath('data.dp_amount', 5000000)
+            ->assertJsonPath('data.settlement_amount', 0)
+            ->assertJsonPath('data.paid_amount', 5000000)
             ->assertJsonPath('data.remaining_amount', 0)
             ->assertJsonPath('data.payment_status', 'paid')
-            ->assertJsonPath('data.vehicles.0.dp_amount', 5000000);
+            ->assertJsonPath('data.vehicles.0.dp_amount', 5000000)
+            ->assertJsonPath('data.vehicles.0.settlement_amount', 0);
 
         $this->assertSame(
             $scheduleIds,
@@ -723,7 +812,7 @@ class BookingTest extends TestCase
 
         $this->postJson("/api/v1/bookings/{$booking->id}/settle")->assertForbidden();
 
-        $this->assertDatabaseHas('bookings', ['id' => $booking->id, 'dp_amount' => 1000000]);
+        $this->assertDatabaseHas('bookings', ['id' => $booking->id, 'dp_amount' => 1000000, 'settlement_amount' => 0]);
     }
 
     public function test_bulk_settle_settles_multiple_and_counts_already_paid(): void
@@ -754,17 +843,27 @@ class BookingTest extends TestCase
             ->assertJsonPath('meta.already_paid', 1)
             ->assertJsonCount(3, 'data');
 
-        $this->assertSame(5000000, $bookingA->fresh()->dp_amount);
-        $this->assertSame(3000000, $bookingB->fresh()->dp_amount);
+        $this->assertSame(1000000, $bookingA->fresh()->dp_amount);
+        $this->assertSame(0, $bookingB->fresh()->dp_amount);
+        $this->assertSame(4000000, $bookingA->fresh()->settlement_amount);
+        $this->assertSame(3000000, $bookingB->fresh()->settlement_amount);
         $this->assertSame('paid', $bookingA->fresh()->payment_status);
         $this->assertSame('paid', $bookingB->fresh()->payment_status);
+        $this->assertSame('paid', $bookingC->fresh()->payment_status);
         $this->assertDatabaseHas('booking_vehicles', [
             'booking_id' => $bookingA->id,
-            'dp_amount' => 5000000,
+            'dp_amount' => 1000000,
+            'settlement_amount' => 4000000,
         ]);
         $this->assertDatabaseHas('booking_vehicles', [
             'booking_id' => $bookingB->id,
-            'dp_amount' => 3000000,
+            'dp_amount' => 0,
+            'settlement_amount' => 3000000,
+        ]);
+        $this->assertDatabaseHas('booking_vehicles', [
+            'booking_id' => $bookingC->id,
+            'dp_amount' => 2000000,
+            'settlement_amount' => 0,
         ]);
     }
 
@@ -790,10 +889,12 @@ class BookingTest extends TestCase
             ->assertJsonPath('success', false);
 
         $this->assertSame(1000000, $valid->fresh()->dp_amount);
+        $this->assertSame(0, $valid->fresh()->settlement_amount);
         $this->assertSame('dp_paid', $valid->fresh()->payment_status);
         $this->assertDatabaseHas('booking_vehicles', [
             'booking_id' => $valid->id,
             'dp_amount' => 1000000,
+            'settlement_amount' => 0,
         ]);
     }
 

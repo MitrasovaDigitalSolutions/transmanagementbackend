@@ -10,12 +10,12 @@ Status backend: **implemented, 146 test hijau**. Base URL production:
 
 - `bookings` = transaksi booking.
 - `schedules` = kalender per bus per tanggal.
-- Satu booking punya satu header (customer, marketing, tanggal) dan banyak bus dengan harga + DP masing-masing.
+- Satu booking punya satu header (customer, marketing, tanggal) dan banyak bus dengan harga + DP + pelunasan masing-masing.
 - Setiap bus punya driver dan kondektur **opsional**; marketing **wajib** di level booking.
 - Booking membuat satu schedule per bus per tanggal, status `booked`, dan langsung mengunci schedule.
-- Edit booking lewat `PUT` bisa mengubah tanggal, bus, crew, dan harga/DP per bus sekaligus; schedule dibangun ulang secara atomik tanpa cancel/rebook. Booking ID tetap, schedule ID boleh berubah.
+- Edit booking lewat `PUT` bisa mengubah tanggal, bus, crew, dan harga/DP per bus sekaligus; schedule dibangun ulang secara atomik tanpa cancel/rebook. Booking ID tetap, schedule ID boleh berubah. Riwayat `settlement_amount` per bus dipertahankan.
 - Cancel booking membatalkan seluruh booking dan menghapus semua schedule-nya.
-- Harga dan DP adalah angka rupiah bulat di level bus (`vehicles[].price`, `vehicles[].dp_amount`). `total_price` dan `dp_amount` booking adalah jumlah dari nilai per bus.
+- Harga, DP, dan pelunasan adalah angka rupiah bulat di level bus (`vehicles[].price`, `vehicles[].dp_amount`, `vehicles[].settlement_amount`). `total_price`, `dp_amount`, dan `settlement_amount` booking adalah jumlah dari nilai per bus; `paid_amount = dp_amount + settlement_amount`.
 
 ## 2. Permission
 
@@ -72,8 +72,10 @@ interface Booking {
   pickup_point: string | null;     // free text
   passenger_count: number | null;  // jumlah penumpang, >= 1
   total_price: number;             // rupiah bulat; jumlah server dari price semua bus
-  dp_amount: number;               // rupiah bulat; jumlah server dari dp_amount semua bus
-  remaining_amount: number;
+  dp_amount: number;               // rupiah bulat; jumlah server dari dp_amount semua bus (riwayat DP)
+  settlement_amount: number;       // rupiah bulat; jumlah server dari pelunasan semua bus
+  paid_amount: number;             // dp_amount + settlement_amount
+  remaining_amount: number;        // max(total_price - paid_amount, 0)
   payment_status: PaymentStatus;
   status: BookingStatus;
   notes: string | null;
@@ -85,7 +87,8 @@ interface Booking {
 interface BookingVehicle {
   id: number;
   price: number;                   // harga per armada (rupiah)
-  dp_amount: number;               // DP per armada (rupiah); <= price
+  dp_amount: number;               // DP per armada (rupiah); <= price; tidak berubah saat settle
+  settlement_amount: number;       // pelunasan per armada (rupiah); 0 sebelum settle
   vehicle: {
     id: number;
     code: string;
@@ -108,7 +111,8 @@ Catatan:
 - `id` selalu number.
 - Tanggal booking memakai `YYYY-MM-DD`.
 - `departure_time` memakai `HH:mm` atau null.
-- Harga/DP integer rupiah; jangan pakai float. Harga dan DP diisi per bus (`vehicles[].price`, `vehicles[].dp_amount`); `total_price`/`dp_amount` booking adalah hasil jumlah server, bukan input.
+- Harga/DP/pelunasan integer rupiah; jangan pakai float. Harga dan DP diisi per bus (`vehicles[].price`, `vehicles[].dp_amount`); `total_price`/`dp_amount`/`settlement_amount` booking adalah hasil jumlah server, bukan input. `settlement_amount` hanya diisi lewat settle (tidak client-writable).
+- `payment_status` dihitung dari `paid_amount` (`dp_amount + settlement_amount`): `unpaid` jika 0, `paid` jika >= `total_price`, selain itu `dp_paid` (termasuk pelunasan parsial).
 - `passenger_count` integer >= 1 atau null; tidak memengaruhi jumlah schedule.
 - `facilities` array `{ id, name }` per booking (bukan per bus), hanya fasilitas yang dipilih.
 - `marketing` boleh crew aktif mana pun.
@@ -168,6 +172,8 @@ Response:
     "passenger_count": 35,
     "total_price": 5000000,
     "dp_amount": 1000000,
+    "settlement_amount": 0,
+    "paid_amount": 1000000,
     "remaining_amount": 4000000,
     "payment_status": "dp_paid",
     "status": "confirmed",
@@ -177,6 +183,7 @@ Response:
         "id": 1,
         "price": 5000000,
         "dp_amount": 1000000,
+        "settlement_amount": 0,
         "vehicle": {
           "id": 1,
           "code": "BUS-01",
@@ -231,7 +238,7 @@ Validasi penting:
 - `customer_name` dan `customer_phone` wajib.
 - `marketing_id` wajib, crew aktif, tanpa tipe khusus.
 - `start_date`, `end_date` wajib; `end_date >= start_date`.
-- `vehicles.*.price` wajib integer >= 0 per bus; `vehicles.*.dp_amount` opsional integer >= 0 (default 0). `total_price`/`dp_amount` booking dihitung server dari jumlah per bus (jangan kirim keduanya di level booking).
+- `vehicles.*.price` wajib integer >= 0 per bus; `vehicles.*.dp_amount` opsional integer >= 0 (default 0). `total_price`/`dp_amount` booking dihitung server dari jumlah per bus (jangan kirim keduanya di level booking). `settlement_amount` tidak diterima di create/update (hanya lewat settle).
 - `vehicles.*.dp_amount` tidak boleh melebihi `price` bus tersebut (error `vehicles.{index}.dp_amount`).
 - `passenger_count` opsional, integer >= 1.
 - `facility_ids` opsional, array id fasilitas unik; hanya fasilitas `is_active` yang diterima. Fasilitas per booking, bukan per bus.
@@ -266,10 +273,10 @@ Perilaku:
   - Konflik bus/crew (dengan booking lain, atau crew yang sama di dua bus pada tanggal yang sama) membalas `422` dan seluruh perubahan di-rollback. Data lama (tanggal, bus, crew, schedule) tetap.
   - Bus yang dihapus dari `vehicles` dilepas schedule-nya dan kembali bebas.
 - Jika tanggal dan bus/crew tidak berubah, hanya header yang diupdate; `departure_time`, `destination`, dan `notes` ikut disinkronkan ke semua schedule.
-- Jika `vehicles` dikirim, setiap bus wajib `price` dan boleh `dp_amount`; `total_price` dan `dp_amount` booking dihitung ulang dari semua bus. Item lama tanpa `dp_amount` mempertahankan DP lama; item baru default 0. Jika `vehicles` tidak dikirim, harga/DP/total lama tidak berubah dan `dp_amount` di level booking diabaikan.
+- Jika `vehicles` dikirim, setiap bus wajib `price` dan boleh `dp_amount`; `total_price` dan `dp_amount` booking dihitung ulang dari semua bus. Item lama tanpa `dp_amount` mempertahankan DP lama; item baru default 0. `settlement_amount` per bus dipertahankan sebagai riwayat (bus baru default 0) dan `settlement_amount` booking selalu jumlah nilai per bus. Jika `vehicles` tidak dikirim, harga/DP/pelunasan/total lama tidak berubah dan `dp_amount`/`settlement_amount` di level booking diabaikan.
 - `facility_ids` hanya disinkronkan jika field dikirim. Tanpa `facility_ids`, fasilitas booking lama dipertahankan. Mengirim array kosong menghapus semua fasilitas booking.
 
-Tidak perlu cancel/rebook untuk mengubah tanggal/bus/crew/harga/DP. DP divalidasi per bus (tidak boleh melebihi harga bus). `total_price` dan `dp_amount` bukan input; kirim harga/DP lewat `vehicles[].price` dan `vehicles[].dp_amount`.
+Tidak perlu cancel/rebook untuk mengubah tanggal/bus/crew/harga/DP. DP divalidasi per bus (tidak boleh melebihi harga bus). `total_price`, `dp_amount`, dan `settlement_amount` bukan input; kirim harga/DP lewat `vehicles[].price` dan `vehicles[].dp_amount`.
 
 ### 5.5 Cancel
 
@@ -293,13 +300,13 @@ Response:
 Tombol **Tandai Lunas** di detail booking (muncul saat `payment_status` belum `paid` dan booking `confirmed`).
 
 - Tanpa body.
-- Sukses `200`: `message: "Booking berhasil dilunasi."`, `data` = detail booking (bentuk sama dengan `GET /bookings/{id}`) dengan `payment_status: "paid"`, `remaining_amount: 0`, dan `dp_amount` tiap bus = `price`-nya.
+- Sukses `200`: `message: "Booking berhasil dilunasi."`, `data` = detail booking (bentuk sama dengan `GET /bookings/{id}`) dengan `payment_status: "paid"`, `remaining_amount: 0`, `paid_amount = total_price`, dan `settlement_amount` tiap bus = `max(price - dp_amount, 0)`. `dp_amount` tidak berubah (riwayat DP tetap).
 - Booking sudah `paid`: tetap `200`, `message: "Booking sudah lunas."` (idempoten; aman diklik ulang).
 - Booking `cancelled`: `422` `"Booking sudah dibatalkan."`
 - Booking tanpa harga (`total_price <= 0`): `422` `"Harga armada belum diisi."`
 - Schedule dan status booking tidak berubah.
 
-UX: konfirmasi dulu ("Tandai booking ini lunas? DP semua bus akan diisi penuh."), lalu setelah sukses invalidate cache/detail + list booking dan tampilkan badge `paid`.
+UX: konfirmasi dulu ("Tandai booking ini lunas? DP tetap tercatat, pelunasan dihitung dari sisa harga."), lalu setelah sukses invalidate cache/detail + list booking dan tampilkan badge `paid`.
 
 ### 5.6.1 Bulk Tandai Lunas
 
@@ -344,9 +351,9 @@ Versi PDF: `GET /bookings/{id}/kwitansi/pdf` dan `GET /schedules/{id}/spj/pdf`. 
     "marketing": { "id": 2, "name": "Marketing 01" },
     "start_date": "2026-12-10", "end_date": "2026-12-12", "departure_time": "08:00",
     "destination": "Bandung", "pickup_point": "Terminal Kampung Rambutan", "passenger_count": 35,
-    "vehicles": [ { "id": 1, "code": "B-01", "name": "Bus B-01", "plate_number": "B 01 XY", "price": 5000000, "dp_amount": 1000000 } ],
+    "vehicles": [ { "id": 1, "code": "B-01", "name": "Bus B-01", "plate_number": "B 01 XY", "price": 5000000, "dp_amount": 1000000, "settlement_amount": 0 } ],
     "facilities": [ { "id": 1, "name": "Bantal" } ],
-    "total_price": 5000000, "dp_amount": 1000000, "remaining_amount": 4000000, "payment_status": "dp_paid",
+    "total_price": 5000000, "dp_amount": 1000000, "settlement_amount": 0, "paid_amount": 1000000, "remaining_amount": 4000000, "payment_status": "dp_paid",
     "received_by_name": "Marketing 01",
     "generated_at": "2026-12-09T10:00:00+07:00"
   }
@@ -416,10 +423,11 @@ Urutan field yang disarankan:
 6. **Harga & DP**
    - Harga dan DP per bus diisi di baris bus (lihat bagian 4).
    - Total harga dan total DP read-only, dihitung dari jumlah nilai semua bus.
-   - Preview sisa pembayaran dan status:
-     - Total DP 0 -> `unpaid`
-     - 0 < Total DP < Total harga -> `dp_paid`
-     - Total DP >= Total harga -> `paid`
+   - Pelunasan (`settlement_amount`) hanya berasal dari tombol Tandai Lunas, tidak diisi di form create/edit.
+   - Preview sisa pembayaran dan status memakai `paid_amount` (`DP + pelunasan`):
+     - Total DP + pelunasan 0 -> `unpaid`
+     - 0 < Total DP + pelunasan < Total harga -> `dp_paid`
+     - Total DP + pelunasan >= Total harga -> `paid`
 7. **Catatan** (opsional)
 
 UX:
@@ -436,8 +444,8 @@ Tampilkan:
 - Customer + marketing.
 - Tanggal, jam, tujuan.
 - Jumlah penumpang (`passenger_count`, null jika tidak diisi).
-- Total (hasil jumlah), DP (hasil jumlah), sisa.
-- Daftar bus + harga dan DP per bus + driver/kondektur + thumbnail.
+- Total (hasil jumlah), DP (hasil jumlah), pelunasan (hasil jumlah), `paid_amount`, sisa.
+- Daftar bus + harga, DP, dan pelunasan per bus + driver/kondektur + thumbnail. DP tetap tampil setelah settle (riwayat).
 - Daftar fasilitas booking (`facilities`), kosongkan state jika tidak ada.
 - Daftar schedule yang dihasilkan sebagai timeline (tanggal + status, urut `schedule_date`), plus tombol cetak SPJ per bus.
 - Tombol Edit (header + tanggal/bus/harga/DP/crew), Tandai Lunas (jika belum `paid`, konfirmasi lalu `POST /bookings/{id}/settle`), Cancel (konfirmasi), dan link ke jadwal per bus.
@@ -502,8 +510,9 @@ sebagai berhasil jika response bukan `201`.
 - DP parsial dan DP penuh; cek badge/payment status.
 - DP per armada > harga armada ditolak 422 (`vehicles.{index}.dp_amount`).
 - Edit DP per armada; total DP dan status dihitung ulang.
-- Tandai Lunas pada booking DP parsial: semua DP bus terisi penuh, status `paid`, sisa 0, schedule tetap.
+- Tandai Lunas pada booking DP parsial: DP bus tidak berubah, `settlement_amount` tiap bus = harga - DP, `paid_amount` = total, status `paid`, sisa 0, schedule tetap.
 - Tandai Lunas pada booking yang sudah `paid`: 200 idempoten ("Booking sudah lunas.").
+- Edit harga/DP setelah settle: riwayat `settlement_amount` per bus tetap; sisa/status dihitung ulang.
 - Tandai Lunas booking cancelled / tanpa harga: 422 dengan pesan sesuai.
 - Bulk Tandai Lunas: pilih beberapa booking, yang paid dilewati, `meta.settled`/`already_paid` benar.
 - Bulk Tandai Lunas dengan salah satu cancelled/tanpa harga: 422 dan semua booking lain tidak berubah.
@@ -525,7 +534,7 @@ sebagai berhasil jika response bukan `201`.
 - Tidak ada master customer; customer disimpan inline di booking.
 - Satu marketing per booking; marketing boleh crew aktif mana pun.
 - Satu driver dan satu kondektur per bus, keduanya opsional.
-- Harga/DP integer rupiah per bus; belum ada payment gateway/riwayat pembayaran. "Tandai Lunas" hanya mengisi DP penuh, bukan mencatat pembayaran.
+- Harga/DP/pelunasan integer rupiah per bus; belum ada payment gateway/riwayat transaksi pembayaran. "Tandai Lunas" mencatat nominal pelunasan (`settlement_amount`) tanpa menimpa DP, bukan mencatat pembayaran.
 - Reschedule/perubahan bus/crew lewat PUT atomik; booking ID stabil, schedule ID boleh berubah. Cancel tetap seluruh booking.
 - Cancel = seluruh booking, bukan per bus.
 - Setelah full reset production, data operasional kosong; akun admin/crew dipertahankan.

@@ -268,10 +268,14 @@ class BookingController extends Controller
 
         DB::transaction(function () use ($booking) {
             foreach ($booking->vehicles as $bookingVehicle) {
-                $bookingVehicle->update(['dp_amount' => (int) $bookingVehicle->price]);
+                $bookingVehicle->update([
+                    'settlement_amount' => max((int) $bookingVehicle->price - (int) $bookingVehicle->dp_amount, 0),
+                ]);
             }
 
-            $booking->update(['dp_amount' => (int) $booking->total_price]);
+            $booking->update([
+                'settlement_amount' => (int) $booking->vehicles()->sum('settlement_amount'),
+            ]);
         });
 
         return response()->json([
@@ -317,10 +321,14 @@ class BookingController extends Controller
                 }
 
                 foreach ($booking->vehicles as $bookingVehicle) {
-                    $bookingVehicle->update(['dp_amount' => (int) $bookingVehicle->price]);
+                    $bookingVehicle->update([
+                        'settlement_amount' => max((int) $bookingVehicle->price - (int) $bookingVehicle->dp_amount, 0),
+                    ]);
                 }
 
-                $booking->update(['dp_amount' => (int) $booking->total_price]);
+                $booking->update([
+                    'settlement_amount' => (int) $booking->vehicles()->sum('settlement_amount'),
+                ]);
                 $settled++;
             }
         });
@@ -517,6 +525,10 @@ class BookingController extends Controller
                 }
             }
 
+            $booking->update([
+                'settlement_amount' => (int) $booking->vehicles()->sum('settlement_amount'),
+            ]);
+
             $bookingVehicles = $booking->vehicles()->get()
                 ->keyBy(fn (BookingVehicle $bookingVehicle) => (string) $bookingVehicle->vehicle_id);
             $crewByDate = [];
@@ -656,6 +668,7 @@ class BookingController extends Controller
                 'plate_number' => $bookingVehicle->vehicle->plate_number,
                 'price' => $bookingVehicle->price,
                 'dp_amount' => (int) $bookingVehicle->dp_amount,
+                'settlement_amount' => (int) $bookingVehicle->settlement_amount,
             ])->values(),
             'facilities' => $booking->facilities->sortBy('name')->values()
                 ->map(fn (Facility $facility) => [
@@ -664,6 +677,8 @@ class BookingController extends Controller
                 ])->values(),
             'total_price' => $booking->total_price,
             'dp_amount' => $booking->dp_amount,
+            'settlement_amount' => (int) $booking->settlement_amount,
+            'paid_amount' => $booking->paid_amount,
             'remaining_amount' => $booking->remaining_amount,
             'payment_status' => $booking->payment_status,
             'received_by_name' => $booking->marketing?->name,
@@ -732,6 +747,8 @@ class BookingController extends Controller
             'passenger_count' => $booking->passenger_count,
             'total_price' => $booking->total_price,
             'dp_amount' => $booking->dp_amount,
+            'settlement_amount' => (int) $booking->settlement_amount,
+            'paid_amount' => $booking->paid_amount,
             'remaining_amount' => $booking->remaining_amount,
             'payment_status' => $booking->payment_status,
             'status' => $booking->status,
@@ -755,6 +772,7 @@ class BookingController extends Controller
                 ] : null,
                 'price' => $bookingVehicle->price,
                 'dp_amount' => (int) $bookingVehicle->dp_amount,
+                'settlement_amount' => (int) $bookingVehicle->settlement_amount,
             ])->values(),
             'facilities' => $booking->facilities->sortBy('name')->values()
                 ->map(fn (Facility $facility) => [

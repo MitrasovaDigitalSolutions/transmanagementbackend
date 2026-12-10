@@ -624,11 +624,11 @@ Catatan: `path` internal attachment tidak perlu dipakai di UI; gunakan `url`.
 | PUT | `/schedules/{id}` | `schedules.update` | Update parsial |
 | DELETE | `/schedules/{id}` | `schedules.delete` | Hapus; 422 jika terikat booking |
 | GET | `/bookings` | `bookings.view` | List booking; filter `status,from,to,q,vehicle_id,marketing_id,per_page`; `sort=start_date\|created_at`, `direction=asc\|desc` |
-| POST | `/bookings` | `bookings.create` | Buat booking header + multi-bus (`vehicles.*.price` wajib, `vehicles.*.dp_amount` opsional) + schedule; `total_price`/`dp_amount` dihitung server |
-| GET | `/bookings/{id}` | `bookings.view` | Detail booking (termasuk `booking_code`, harga + DP per bus, `facilities`) + schedule |
-| GET | `/bookings/{id}/kwitansi` | `bookings.view` | JSON kwitansi untuk cetak/tampilan (harga + DP per bus, total/DP/sisa) |
-| GET | `/bookings/{id}/kwitansi/pdf` | `bookings.view` | Download PDF kwitansi; fallback ke JSON jika UI belum siap |
-| POST | `/bookings/{id}/settle` | `bookings.update` | Tandai lunas sekali klik: DP semua bus = harga, DP booking = total; 422 jika cancelled/tanpa harga, 200 idempoten jika sudah lunas |
+| POST | `/bookings` | `bookings.create` | Buat booking header + multi-bus (`vehicles.*.price` wajib, `vehicles.*.dp_amount` opsional) + schedule; `total_price`/`dp_amount` dihitung server (settlement tidak client-writable) |
+| GET | `/bookings/{id}` | `bookings.view` | Detail booking (termasuk `booking_code`, harga + DP + pelunasan per bus, `paid_amount`, `facilities`) + schedule |
+| GET | `/bookings/{id}/kwitansi` | `bookings.view` | JSON kwitansi untuk cetak/tampilan (harga + DP + pelunasan per bus, total/DP/pelunasan/sisa) |
+| GET | `/bookings/{id}/kwitansi/pdf` | `bookings.view` | Download PDF kwitansi (kolom Harga/DP/Pelunasan); fallback ke JSON jika UI belum siap |
+| POST | `/bookings/{id}/settle` | `bookings.update` | Catat pelunasan sekali klik: settlement tiap bus = max(harga - DP, 0), settlement booking = jumlah; DP tidak berubah; 422 jika cancelled/tanpa harga, 200 idempoten jika sudah lunas |
 | POST | `/bookings/bulk-settle` | `bookings.update` | Lunasi banyak booking (`booking_ids`, maks. 100); atomik, paid dilewati |
 | PUT | `/bookings/{id}` | `bookings.update` | Edit header; `vehicles` (dengan `price`, `dp_amount` opsional) opsional; `facility_ids` opsional |
 | DELETE | `/bookings/{id}` | `bookings.delete` | Cancel seluruh booking |
@@ -738,7 +738,7 @@ Fasilitas:
 }
 ```
 
-Booking memakai harga + DP per armada (`vehicles[].price`, `vehicles[].dp_amount`); `total_price` dan `dp_amount` booking adalah jumlah server, dan tiap booking punya `booking_code`. Response memuat `facilities: [{ id, name }]`. Tombol **Tandai Lunas** di detail booking memanggil `POST /bookings/{id}/settle` (permission `bookings.update`): DP semua bus dan DP booking diisi penuh tanpa mengubah schedule/status; 422 jika booking cancelled atau tanpa harga, dan idempoten `200` jika sudah lunas - setelah sukses invalidate detail/list booking. Untuk banyak booking, pilih beberapa baris lalu panggil `POST /bookings/bulk-settle` body `{booking_ids:[...]}`; proses atomik, booking paid dilewati, dan response memuat `meta.settled`/`meta.already_paid`. Kwitansi (`GET /bookings/{id}/kwitansi`) dan SPJ (`GET /schedules/{id}/spj`) mengembalikan JSON siap cetak dengan profil perusahaan + tagline; PDF kwitansi memuat kolom DP per bus. Versi PDF tersedia di `GET /bookings/{id}/kwitansi/pdf` dan `GET /schedules/{id}/spj/pdf` (download `application/pdf`); endpoint JSON tetap ada sebagai fallback. Detail lengkap: [frontend-booking-plan.md](frontend-booking-plan.md).
+Booking memakai harga + DP + pelunasan per armada (`vehicles[].price`, `vehicles[].dp_amount`, `vehicles[].settlement_amount`); `total_price`, `dp_amount`, dan `settlement_amount` booking adalah jumlah server, `paid_amount = dp_amount + settlement_amount`, dan tiap booking punya `booking_code`. Response memuat `facilities: [{ id, name }]`. Tombol **Tandai Lunas** di detail booking memanggil `POST /bookings/{id}/settle` (permission `bookings.update`): pelunasan tiap bus = max(harga - DP, 0) dan pelunasan booking = jumlah, tanpa menimpa DP dan tanpa mengubah schedule/status; 422 jika booking cancelled atau tanpa harga, dan idempoten `200` jika sudah lunas - setelah sukses invalidate detail/list booking. Untuk banyak booking, pilih beberapa baris lalu panggil `POST /bookings/bulk-settle` body `{booking_ids:[...]}`; proses atomik, booking paid dilewati, dan response memuat `meta.settled`/`meta.already_paid`. Kwitansi (`GET /bookings/{id}/kwitansi`) dan SPJ (`GET /schedules/{id}/spj`) mengembalikan JSON siap cetak dengan profil perusahaan + tagline; PDF kwitansi memuat kolom Harga/DP/Pelunasan per bus. Versi PDF tersedia di `GET /bookings/{id}/kwitansi/pdf` dan `GET /schedules/{id}/spj/pdf` (download `application/pdf`); endpoint JSON tetap ada sebagai fallback. Detail lengkap: [frontend-booking-plan.md](frontend-booking-plan.md).
 
 ## 10. Aturan & Quirk Backend
 

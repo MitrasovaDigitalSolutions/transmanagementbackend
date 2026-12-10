@@ -27,12 +27,13 @@ class Booking extends Model
         'passenger_count',
         'total_price',
         'dp_amount',
+        'settlement_amount',
         'status',
         'notes',
         'created_by',
     ];
 
-    protected $appends = ['remaining_amount', 'payment_status'];
+    protected $appends = ['remaining_amount', 'paid_amount', 'payment_status'];
 
     protected function casts(): array
     {
@@ -42,6 +43,7 @@ class Booking extends Model
             'passenger_count' => 'integer',
             'total_price' => 'integer',
             'dp_amount' => 'integer',
+            'settlement_amount' => 'integer',
         ];
     }
 
@@ -72,16 +74,23 @@ class Booking extends Model
 
     public function getRemainingAmountAttribute(): int
     {
-        return max((int) $this->total_price - (int) $this->dp_amount, 0);
+        return max((int) $this->total_price - $this->paid_amount, 0);
+    }
+
+    public function getPaidAmountAttribute(): int
+    {
+        return (int) $this->dp_amount + (int) $this->settlement_amount;
     }
 
     public function getPaymentStatusAttribute(): string
     {
-        if ((int) $this->dp_amount <= 0) {
+        $paid = $this->paid_amount;
+
+        if ($paid <= 0) {
             return 'unpaid';
         }
 
-        if ((int) $this->dp_amount >= (int) $this->total_price) {
+        if ($paid >= (int) $this->total_price) {
             return 'paid';
         }
 

@@ -22,8 +22,8 @@
         .meta .label { width: 34mm; color: #6b7280; }
         .meta .value { font-weight: bold; }
         .section-title { font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; margin: 3.5mm 0 1.5mm; padding-bottom: 1mm; border-bottom: 1px solid #d1d5db; }
-        .items th { background: #f3f4f6; border: 1px solid #d1d5db; padding: 2.4mm; font-size: 10.5px; text-align: left; }
-        .items td { border: 1px solid #d1d5db; padding: 2.4mm; vertical-align: top; }
+        .items th { background: #f3f4f6; border: 1px solid #d1d5db; padding: 2mm; font-size: 10px; text-align: left; }
+        .items td { border: 1px solid #d1d5db; padding: 2mm; vertical-align: top; }
         .items .num { text-align: right; white-space: nowrap; }
         .items .center { text-align: center; }
         .totals { margin-top: 2mm; }
@@ -34,11 +34,11 @@
         .totals .grand .value { border-top: 1px solid #111827; }
         .facilities { margin: 0; padding-left: 5mm; }
         .facilities li { margin-bottom: 1mm; }
-        .note-box { border: 1px solid #d1d5db; background: #f9fafb; padding: 3.5mm; margin-top: 4mm; font-size: 10.5px; }
-        .signature { margin-top: 5mm; width: 100%; }
+        .note-box { border: 1px solid #d1d5db; background: #f9fafb; padding: 3mm; margin-top: 3mm; font-size: 10.5px; }
+        .signature { margin-top: 3mm; width: 100%; }
         .signature td { vertical-align: top; }
         .signature .box { width: 60mm; text-align: center; }
-        .signature .space { height: 14mm; }
+        .signature .space { height: 10mm; }
         .signature .name { font-weight: bold; border-top: 1px solid #111827; padding-top: 1.5mm; }
         .doc-footer { margin-top: 8mm; padding-top: 2mm; border-top: 1px solid #d1d5db; text-align: center; font-size: 8px; color: #6b7280; }
     </style>
@@ -90,11 +90,12 @@
     <table class="items">
         <thead>
             <tr>
-                <th class="center" style="width: 10mm;">No</th>
+                <th class="center" style="width: 8mm;">No</th>
                 <th>Unit / Kode</th>
-                <th style="width: 36mm;">Nomor Polisi</th>
-                <th class="num" style="width: 30mm;">Harga</th>
-                <th class="num" style="width: 30mm;">DP</th>
+                <th style="width: 30mm;">Nomor Polisi</th>
+                <th class="num" style="width: 28mm;">Harga</th>
+                <th class="num" style="width: 24mm;">DP</th>
+                <th class="num" style="width: 28mm;">Pelunasan</th>
             </tr>
         </thead>
         <tbody>
@@ -105,10 +106,11 @@
                     <td>{{ $vehicle['plate_number'] ?: '-' }}</td>
                     <td class="num">Rp {{ number_format((int) $vehicle['price'], 0, ',', '.') }}</td>
                     <td class="num">Rp {{ number_format((int) $vehicle['dp_amount'], 0, ',', '.') }}</td>
+                    <td class="num">Rp {{ number_format((int) $vehicle['settlement_amount'], 0, ',', '.') }}</td>
                 </tr>
             @empty
                 <tr>
-                    <td class="center" colspan="5">Tidak ada armada.</td>
+                    <td class="center" colspan="6">Tidak ada armada.</td>
                 </tr>
             @endforelse
         </tbody>
@@ -122,6 +124,10 @@
         <tr>
             <td class="label">DP</td>
             <td class="value">Rp {{ number_format((int) $dp_amount, 0, ',', '.') }}</td>
+        </tr>
+        <tr>
+            <td class="label">Pelunasan</td>
+            <td class="value">Rp {{ number_format((int) $settlement_amount, 0, ',', '.') }}</td>
         </tr>
         <tr class="grand">
             <td class="label">Sisa Pembayaran</td>
