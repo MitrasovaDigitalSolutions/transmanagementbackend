@@ -82,7 +82,7 @@ Crew tidak punya tipe; role driver/kondektur/marketing ditentukan saat booking a
 
 Response sukses: `{ success, message?, data }`. List memakai `data` + `meta` pagination. Error validasi: `{ success: false, message, errors }`.
 
-`GET /public/vehicles` hanya mengembalikan kendaraan berstatus `active`, urut `code`, tanpa pagination. Field: `id`, `code`, `name`, `plate_number`, `seat_capacity`, `year`, `vehicle_type { id, name }`, `thumbnail_url`. `notes`, status internal, dan lampiran tidak pernah diekspos.
+`GET /public/vehicles` hanya mengembalikan kendaraan berstatus `active`, urut `code`, tanpa pagination. Field: `id`, `code`, `name`, `plate_number`, `seat_capacity`, `year`, `vehicle_type { id, name }`, `thumbnail_url` (cover), `photos: [{ id, url }]`. `notes`, status internal, dan dokumen tidak pernah diekspos.
 
 ## Dokumentasi API
 
@@ -150,7 +150,8 @@ Hanya superadmin yang bisa memberi role `superadmin` atau mengubah/menghapus aku
 
 ## Media
 
-- Thumbnail kendaraan: disk `public`, maks. 5 MB (jpg/jpeg/png/webp).
+- Thumbnail kendaraan (cover tunggal): disk `public`, maks. 5 MB (jpg/jpeg/png/webp). Upload baru mengganti cover lama.
+- Foto kendaraan (`category=photo`): disk `public`, maks. 5 MB (jpg/jpeg/png/webp), jumlah bebas; upload baru tidak menghapus foto lama.
 - Logo perusahaan: disk `public`, maks. 5 MB (jpg/jpeg/png/webp), diakses lewat `logo_url`.
 - Dokumen kendaraan/crew: disk `private`, maks. 10 MB (jpg/jpeg/png/webp/pdf), diakses via signed URL 30 menit.
 - Gallery membaca tabel `attachments`; file liar di disk tidak ditampilkan.

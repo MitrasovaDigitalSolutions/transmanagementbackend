@@ -63,14 +63,43 @@ class PublicVehicleTest extends TestCase
         $item = $response->json('data.0');
 
         $this->assertSame(
-            ['id', 'code', 'name', 'plate_number', 'seat_capacity', 'year', 'vehicle_type', 'thumbnail_url'],
+            ['id', 'code', 'name', 'plate_number', 'seat_capacity', 'year', 'vehicle_type', 'thumbnail_url', 'photos'],
             array_keys($item)
         );
         $this->assertSame(['id', 'name'], array_keys($item['vehicle_type']));
+        $this->assertSame([], $item['photos']);
         $this->assertArrayNotHasKey('notes', $item);
         $this->assertArrayNotHasKey('status', $item);
         $this->assertNotNull($item['thumbnail_url']);
         $this->assertStringNotContainsString('Catatan internal', $response->getContent());
+    }
+
+    public function test_public_vehicles_include_photo_urls(): void
+    {
+        $vehicle = $this->makeVehicle('BUS-01');
+
+        $photo = $vehicle->attachments()->create([
+            'category' => 'photo',
+            'path' => "vehicles/{$vehicle->id}/interior.jpg",
+            'original_name' => 'interior.jpg',
+            'mime_type' => 'image/jpeg',
+            'size' => 100,
+        ]);
+
+        $vehicle->attachments()->create([
+            'category' => 'document',
+            'path' => "vehicles/{$vehicle->id}/stnk.pdf",
+            'original_name' => 'stnk.pdf',
+            'mime_type' => 'application/pdf',
+            'size' => 100,
+        ]);
+
+        $response = $this->getJson('/api/v1/public/vehicles')->assertOk();
+
+        $response->assertJsonCount(1, 'data.0.photos')
+            ->assertJsonPath('data.0.photos.0.id', $photo->id)
+            ->assertJsonPath('data.0.photos.0.url', $photo->url);
+        $this->assertStringNotContainsString('stnk.pdf', $response->getContent());
     }
 
     public function test_vehicles_are_ordered_by_code_ascending(): void

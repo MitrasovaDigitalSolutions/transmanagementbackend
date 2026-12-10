@@ -55,6 +55,12 @@ class Vehicle extends Model
             ->where('category', 'thumbnail');
     }
 
+    public function photos(): MorphMany
+    {
+        return $this->morphMany(Attachment::class, 'attachable')
+            ->where('category', 'photo');
+    }
+
     public function documents(): MorphMany
     {
         return $this->morphMany(Attachment::class, 'attachable')

@@ -60,7 +60,7 @@ class MediaTest extends TestCase
 
     private function attach(Vehicle|Crew $owner, string $category, string $fileName, string $label): Attachment
     {
-        $disk = $category === 'thumbnail' ? 'public' : 'private';
+        $disk = in_array($category, ['thumbnail', 'photo'], true) ? 'public' : 'private';
         $folder = $owner instanceof Vehicle ? 'vehicles' : 'crews';
         $path = "{$folder}/{$owner->id}/".uniqid().'.'.pathinfo($fileName, PATHINFO_EXTENSION);
 
@@ -146,6 +146,42 @@ class MediaTest extends TestCase
             'path' => $newPath,
             'original_name' => 'baru.jpg',
         ]);
+    }
+
+    public function test_photo_is_in_gallery_and_can_be_replaced_and_deleted(): void
+    {
+        $attachment = $this->attach($this->makeVehicle(), 'photo', 'interior.jpg', 'Interior');
+        $oldPath = $attachment->path;
+
+        $this->getJson('/api/v1/media?category=photo')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.category', 'photo')
+            ->assertJsonPath('data.0.url', $attachment->url);
+
+        $newPath = $this->post("/api/v1/media/{$attachment->id}/replace", [
+            'file' => UploadedFile::fake()->image('baru.jpg'),
+        ], ['Accept' => 'application/json'])->assertOk()->json('data.path');
+
+        Storage::disk('public')->assertMissing($oldPath);
+        Storage::disk('public')->assertExists($newPath);
+
+        $this->deleteJson("/api/v1/media/{$attachment->id}")->assertOk();
+
+        Storage::disk('public')->assertMissing($newPath);
+        $this->assertDatabaseMissing('attachments', ['id' => $attachment->id]);
+    }
+
+    public function test_photo_replace_rejects_pdf(): void
+    {
+        $attachment = $this->attach($this->makeVehicle(), 'photo', 'interior.jpg', 'Interior');
+
+        $this->post("/api/v1/media/{$attachment->id}/replace", [
+            'file' => UploadedFile::fake()->create('stnk.pdf', 100, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertStatus(422)
+            ->assertJsonValidationErrors('file');
+
+        $this->assertDatabaseHas('attachments', ['id' => $attachment->id, 'path' => $attachment->path]);
     }
 
     public function test_deleting_media_removes_file_and_row(): void

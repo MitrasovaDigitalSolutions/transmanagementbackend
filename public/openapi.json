@@ -141,6 +141,20 @@
                         }
                     }
                 ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "category": {
+                                        "type": "string"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
                 "responses": {
                     "201": {
                         "description": "",
@@ -5383,6 +5397,27 @@
                                                             "string",
                                                             "null"
                                                         ]
+                                                    },
+                                                    "photos": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "integer"
+                                                                },
+                                                                "url": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "id",
+                                                                "url"
+                                                            ]
+                                                        }
                                                     }
                                                 },
                                                 "required": [
@@ -5393,7 +5428,8 @@
                                                     "seat_capacity",
                                                     "year",
                                                     "vehicle_type",
-                                                    "thumbnail_url"
+                                                    "thumbnail_url",
+                                                    "photos"
                                                 ]
                                             }
                                         },

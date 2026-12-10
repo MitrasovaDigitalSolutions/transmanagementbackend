@@ -72,7 +72,7 @@ class MediaController extends Controller
     public function replace(Request $request, Attachment $attachment): JsonResponse
     {
         $request->validate([
-            'file' => $attachment->category === 'thumbnail'
+            'file' => in_array($attachment->category, ['thumbnail', 'photo'], true)
                 ? ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120']
                 : ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:10240'],
         ]);

@@ -156,6 +156,26 @@ class VehicleTest extends TestCase
         $this->assertDatabaseHas('vehicles', ['id' => $vehicle->id]);
     }
 
+    public function test_vehicle_detail_includes_all_attachment_categories_for_admin(): void
+    {
+        $type = $this->makeType();
+        $vehicle = $this->makeVehicle($type);
+
+        foreach (['thumbnail', 'photo', 'document'] as $category) {
+            $vehicle->attachments()->create([
+                'category' => $category,
+                'path' => "vehicles/{$vehicle->id}/{$category}.jpg",
+                'original_name' => "{$category}.jpg",
+                'mime_type' => 'image/jpeg',
+                'size' => 100,
+            ]);
+        }
+
+        $this->getJson("/api/v1/vehicles/{$vehicle->id}")
+            ->assertOk()
+            ->assertJsonCount(3, 'data.attachments');
+    }
+
     public function test_crew_can_view_vehicles_but_cannot_create_them(): void
     {
         $type = $this->makeType();
@@ -165,6 +185,13 @@ class VehicleTest extends TestCase
             'category' => 'thumbnail',
             'path' => "vehicles/{$vehicle->id}/thumb.jpg",
             'original_name' => 'thumb.jpg',
+            'mime_type' => 'image/jpeg',
+            'size' => 100,
+        ]);
+        $vehicle->attachments()->create([
+            'category' => 'photo',
+            'path' => "vehicles/{$vehicle->id}/interior.jpg",
+            'original_name' => 'interior.jpg',
             'mime_type' => 'image/jpeg',
             'size' => 100,
         ]);
@@ -182,8 +209,9 @@ class VehicleTest extends TestCase
 
         $this->getJson("/api/v1/vehicles/{$vehicle->id}")
             ->assertOk()
-            ->assertJsonCount(1, 'data.attachments')
-            ->assertJsonPath('data.attachments.0.category', 'thumbnail');
+            ->assertJsonCount(2, 'data.attachments')
+            ->assertJsonPath('data.attachments.0.category', 'thumbnail')
+            ->assertJsonPath('data.attachments.1.category', 'photo');
 
         $this->postJson('/api/v1/vehicles', [
             'vehicle_type_id' => $type->id,

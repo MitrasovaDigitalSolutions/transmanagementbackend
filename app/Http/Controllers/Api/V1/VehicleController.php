@@ -75,7 +75,7 @@ class VehicleController extends Controller
 
         $attachments = $request->user()->can('media.view')
             ? $vehicle->attachments()->latest('id')->get()
-            : $vehicle->attachments()->where('category', 'thumbnail')->get();
+            : $vehicle->attachments()->whereIn('category', ['thumbnail', 'photo'])->get();
 
         return response()->json([
             'success' => true,

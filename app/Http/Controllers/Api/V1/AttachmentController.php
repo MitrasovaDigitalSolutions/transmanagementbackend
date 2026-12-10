@@ -20,7 +20,7 @@ class AttachmentController extends Controller
 
     public function storeForCrew(Request $request, Crew $crew): JsonResponse
     {
-        if ($request->input('category') === 'thumbnail') {
+        if (in_array($request->input('category'), ['thumbnail', 'photo'], true)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Crew hanya mendukung lampiran dokumen.',
@@ -51,14 +51,14 @@ class AttachmentController extends Controller
         $data = $request->validate([
             'category' => $owner instanceof Crew
                 ? ['required', 'in:document']
-                : ['required', 'in:thumbnail,document'],
+                : ['required', 'in:thumbnail,document,photo'],
             'label' => ['nullable', 'string', 'max:50'],
             'expires_at' => ['nullable', 'date'],
             'file' => $this->fileRules($category),
         ]);
 
         $file = $request->file('file');
-        $disk = $category === 'thumbnail' ? 'public' : 'private';
+        $disk = in_array($category, ['thumbnail', 'photo'], true) ? 'public' : 'private';
         // Crew model only exposes documents(); vehicles expose all attachments().
         $attachments = $owner instanceof Crew ? $owner->documents() : $owner->attachments();
 
@@ -92,7 +92,7 @@ class AttachmentController extends Controller
 
     private function fileRules(string $category): array
     {
-        if ($category === 'thumbnail') {
+        if (in_array($category, ['thumbnail', 'photo'], true)) {
             return ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'];
         }
 

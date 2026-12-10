@@ -39,7 +39,7 @@ class Attachment extends Model
 
     public function diskName(): string
     {
-        return $this->category === 'thumbnail' ? 'public' : 'private';
+        return in_array($this->category, ['thumbnail', 'photo'], true) ? 'public' : 'private';
     }
 
     public function getUrlAttribute(): ?string
@@ -48,7 +48,7 @@ class Attachment extends Model
             return null;
         }
 
-        if ($this->category === 'thumbnail') {
+        if (in_array($this->category, ['thumbnail', 'photo'], true)) {
             return Storage::disk('public')->url($this->path);
         }
 

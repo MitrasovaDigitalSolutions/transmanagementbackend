@@ -473,7 +473,7 @@ Edit:
 `GET /public/schedules` tidak berubah bentuknya, tetapi sekarang bisa berisi
 schedule dengan `status: "booked"`.
 
-- Foto bus: gunakan `vehicle.thumbnail_url`; kalau null, tampilkan placeholder.
+- Foto bus: gunakan `vehicle.thumbnail_url` sebagai cover; kalau null, tampilkan placeholder. Foto tambahan tersedia dari `GET /vehicles/{id}` (`attachments` category `photo`) atau `GET /public/vehicles` (`photos`).
 - Crew: `driver`/`kondektur` hanya muncul jika setting `show_crew` aktif.
 - Marketing, customer, harga, dan DP **tidak** pernah dikirim ke publik.
 - Tangani `429` dari throttle 60/menit.

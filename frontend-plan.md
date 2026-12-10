@@ -27,7 +27,7 @@ Catatan: Swagger membantu eksplorasi, tetapi **query filter tidak semuanya terca
 Aplikasi manajemen armada:
 
 - Master tipe kendaraan (Bus, Elf, Hiace, MPV, dll).
-- Kendaraan: data unit, status aktif, thumbnail, dokumen STNK/KIR.
+- Kendaraan: data unit, status aktif, thumbnail cover, foto, dokumen STNK/KIR.
 - Crew: data umum, SIM opsional, dokumen SIM.
 - Jadwal: ketersediaan kendaraan per hari, crew bertugas, jam/tujuan pemakaian.
 - Gallery media: cari, lihat, ganti, edit metadata, hapus lampiran.
@@ -138,7 +138,7 @@ Catatan:
 /                         Dashboard (admin/superadmin)
 /vehicles                 List kendaraan
 /vehicles/new             Form kendaraan
-/vehicles/[id]            Detail + edit + thumbnail + dokumen
+/vehicles/[id]            Detail + edit + thumbnail/foto + dokumen
 /vehicle-types            Master tipe kendaraan
 /crews                    List crew
 /crews/new                Form crew
@@ -219,16 +219,18 @@ Field:
 
 Detail kendaraan menampilkan:
 
-- Data kendaraan + `vehicle_type` + `thumbnail_url`.
-- `attachments`: thumbnail dan dokumen (hanya jika user punya `media.view`; crew hanya thumbnail).
-- Tombol upload thumbnail (ganti otomatis thumbnail lama).
+- Data kendaraan + `vehicle_type` + `thumbnail_url` (cover).
+- `attachments`: thumbnail, foto, dan dokumen (semua jika user punya `media.view`; crew hanya thumbnail + foto, tanpa dokumen).
+- Tombol upload thumbnail (ganti otomatis cover lama) dan upload foto (multi, tanpa menghapus foto lama).
+- Galeri foto kendaraan: tampilkan semua `photo` dengan `url` publik; thumbnail tetap cover utama.
 - Tabel dokumen: label, masa berlaku, link `url`, aksi hapus/ganti lewat gallery.
 - Peringatan dokumen kedaluwarsa/kurang dari 30 hari.
 
 Upload:
 
 - `POST /vehicles/{id}/attachments` multipart.
-- `category=thumbnail` → jpg/jpeg/png/webp max 5 MB.
+- `category=thumbnail` → jpg/jpeg/png/webp max 5 MB (cover tunggal, menggantikan yang lama).
+- `category=photo` → jpg/jpeg/png/webp max 5 MB (boleh berkali-kali; foto lama tetap).
 - `category=document` → jpg/jpeg/png/webp/pdf max 10 MB.
 - Field: `label`, `expires_at` (YYYY-MM-DD), `file`.
 - Setelah upload, invalidate query detail.
@@ -388,21 +390,23 @@ Aturan:
       year: number | null;
       vehicle_type: { id: number; name: string };
       thumbnail_url: string | null;
+      photos: Array<{ id: number; url: string }>;
     }>;
     meta: { total: number };
   }
   ```
-- `notes`, status internal, dan lampiran tidak pernah dikirim. Tangani 429 seperti endpoint publik lain.
+- `thumbnail_url` tetap cover; `photos` berisi semua foto kendaraan (URL publik, bisa kosong).
+- `notes`, status internal, dan dokumen tidak pernah dikirim. Tangani 429 seperti endpoint publik lain.
 
 ### 8.9 Gallery Media
 
 - `GET /media?q=&category=&attachable_type=&per_page=`.
   - `q` mencari label/nama file.
-  - `category` = `thumbnail` | `document`.
+  - `category` = `thumbnail` | `photo` | `document`.
   - `attachable_type` = `vehicle` | `crew`.
 - Item berisi metadata + `url` + `owner { type, id, name }`.
 - Grid card:
-  - Thumbnail: `<img src={url}>` (URL publik).
+  - Thumbnail & foto: `<img src={url}>` (URL publik).
   - Dokumen PDF: ikon PDF, klik buka `url` (signed, 30 menit).
   - Label, tipe pemilik, tanggal kedaluwarsa, ukuran file.
 - Aksi:
@@ -497,7 +501,7 @@ Error lain (401/403/404/429/422 guard) bisa berupa `{ "message": "..." }`. Selal
 ```ts
 type VehicleStatus = "active" | "inactive";
 type ScheduleStatus = "ready" | "in_use" | "maintenance" | "off";
-type AttachmentCategory = "thumbnail" | "document";
+type AttachmentCategory = "thumbnail" | "photo" | "document";
 
 interface VehicleType {
   id: number;
@@ -572,7 +576,7 @@ interface Attachment {
   mime_type: string;
   size: number;
   expires_at: string | null;
-  url: string; // thumbnail publik / dokumen signed 30 menit
+  url: string; // thumbnail & foto publik / dokumen signed 30 menit
   owner?: { type: "vehicle" | "crew"; id: number; name: string };
 }
 
@@ -610,7 +614,7 @@ Catatan: `path` internal attachment tidak perlu dipakai di UI; gunakan `url`.
 | GET | `/vehicles/{id}` | `vehicles.view` | Detail + attachments |
 | PUT | `/vehicles/{id}` | `vehicles.update` | Update parsial |
 | DELETE | `/vehicles/{id}` | `vehicles.delete` | 422 jika ada jadwal |
-| POST | `/vehicles/{id}/attachments` | `vehicles.update` | Upload thumbnail/dokumen |
+| POST | `/vehicles/{id}/attachments` | `vehicles.update` | Upload thumbnail/foto/dokumen |
 | GET | `/crews` | `crews.view` | Filter `q,status,per_page`; `has_sim` hanya informasi |
 | POST | `/crews` | `crews.create` | Create |
 | GET | `/crews/{id}` | `crews.view` | Detail + documents |
@@ -702,7 +706,7 @@ Jadwal single/range: lihat bagian 8.8.
 Upload lampiran (multipart):
 
 ```text
-category: thumbnail | document
+category: thumbnail | photo | document
 label: STNK / KIR / SIM A
 expires_at: 2027-01-31
 file: <file>
@@ -756,9 +760,9 @@ Booking memakai harga + DP + pelunasan per armada (`vehicles[].price`, `vehicles
 7. `schedule_date` diserialisasi sebagai ISO date-time (`2026-12-01T00:00:00.000000Z`). Untuk date-only, ambil `slice(0, 10)` atau format dengan date-fns; jangan menggeser tanggal karena timezone.
 8. `departure_time` bisa `"08:00"` atau `"08:00:00"`; normalisasi ke `HH:mm`.
 9. `expires_at` dan `sim_expires_at` adalah date-only.
-10. Dokumen memakai signed URL 30 menit; jangan cache lama. Thumbnail publik.
+10. Dokumen memakai signed URL 30 menit; jangan cache lama. Thumbnail & foto publik.
 11. Crew tidak punya akses ke detail crew, media, dokumen, user, atau role.
-12. `GET /vehicles/{id}` untuk crew hanya memuat thumbnail, bukan dokumen.
+12. `GET /vehicles/{id}` untuk crew hanya memuat thumbnail + foto, bukan dokumen.
 13. Login rate limit 10/menit.
 14. CORS backend saat ini `Access-Control-Allow-Origin: *`; kalau production frontend punya domain, sebaiknya backend di-restrict.
 15. Tidak ada notifikasi/email/websocket.
@@ -767,12 +771,12 @@ Booking memakai harga + DP + pelunasan per armada (`vehicles[].price`, `vehicles
 
 - Gunakan `FormData`; jangan set `Content-Type` manual (browser mengatur boundary).
 - Validasi client-side sebelum upload:
-  - Thumbnail: jpg/jpeg/png/webp, ≤ 5 MB.
+  - Thumbnail & foto: jpg/jpeg/png/webp, ≤ 5 MB.
   - Dokumen: jpg/jpeg/png/webp/pdf, ≤ 10 MB.
 - Progress bar + disable submit saat upload.
 - Setelah upload/ganti/hapus, invalidate query kendaraan/crew/media.
-- Thumbnail baru otomatis menggantikan thumbnail lama.
-- Dokumen crew hanya bisa `document` (bukan thumbnail).
+- Thumbnail baru otomatis menggantikan cover lama; upload foto baru menambah foto (tidak menghapus yang lama).
+- Dokumen crew hanya bisa `document` (bukan thumbnail/foto).
 - Signed URL dokumen bisa dibuka tanpa Bearer; jangan buat request dengan header Authorization ke URL signed (tidak perlu, tapi tidak masalah).
 - Jika memakai BFF di Vercel: body limit 4.5 MB, sementara dokumen sampai 10 MB. Untuk production, backend sebaiknya sudah HTTPS agar upload langsung dari browser tidak kena mixed content/limit.
 
@@ -822,7 +826,7 @@ E2E (Playwright) minimal:
 2. Login admin → tidak melihat menu role CRUD.
 3. Login crew → hanya jadwal/kendaraan, tidak ada tombol edit.
 4. CRUD tipe kendaraan.
-5. CRUD kendaraan + upload thumbnail + dokumen.
+5. CRUD kendaraan + upload thumbnail cover + foto (multi) + dokumen.
 6. CRUD crew generik + SIM opsional; role ditentukan saat booking.
 7. Jadwal single + range; cek upsert dan conflict 422.
 8. Daily view menampilkan kendaraan tanpa record sebagai ready.

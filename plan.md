@@ -1,6 +1,6 @@
 # TransManagement — Rencana Backend Manajemen Armada
 
-Status: **implementasi selesai (M1-M5)** - 146 test hijau. Catatan operasional ada di bagian 11.
+Status: **implementasi selesai (M1-M5)** - 156 test hijau. Catatan operasional ada di bagian 11.
 
 ## 1. Tujuan & Scope
 
@@ -196,7 +196,7 @@ Constraint: unik `(booking_id, facility_id)`. Fasilitas dipilih per booking (buk
 | id | bigint | PK |
 | attachable_type | string | morph map: `vehicle` / `crew` |
 | attachable_id | bigint | |
-| category | string | `thumbnail` / `document` |
+| category | string | `thumbnail` / `document` / `photo` |
 | label | string(50), nullable | mis. STNK, KIR, SIM A |
 | path | string | path di disk `public` |
 | original_name | string(255) | nama file asli |
@@ -206,9 +206,10 @@ Constraint: unik `(booking_id, facility_id)`. Fasilitas dipilih per booking (buk
 | timestamps | | |
 
 - Index `(attachable_type, attachable_id)`.
-- Maksimal 1 `thumbnail` per kendaraan (upload baru mengganti yang lama).
-- Crew hanya punya `document` (foto SIM), tanpa thumbnail profil.
-- `thumbnail` disimpan di disk `public`; `document` di disk `private` dan diakses lewat signed URL (30 menit).
+- Maksimal 1 `thumbnail` per kendaraan sebagai cover (upload baru mengganti yang lama).
+- `photo` bebas jumlah per kendaraan; upload baru tidak menghapus foto lama.
+- Crew hanya punya `document` (foto SIM), tanpa thumbnail profil maupun foto.
+- `thumbnail` dan `photo` disimpan di disk `public`; `document` di disk `private` dan diakses lewat signed URL (30 menit).
 
 ### public_schedule_settings
 | Kolom | Tipe | Aturan |
@@ -270,18 +271,18 @@ Satu baris global (`CompanySetting::current()`), dibuat otomatis saat pertama di
 | PUT | `/crews/{id}` | `crews.update` |
 | DELETE | `/crews/{id}` | `crews.delete` |
 
-Detail kendaraan & crew menyertakan `attachments`, dan kendaraan menyertakan `thumbnail_url`.
+Detail kendaraan & crew menyertakan `attachments`, dan kendaraan menyertakan `thumbnail_url` (cover) serta `photos` (beberapa foto).
 
 ### Lampiran (File)
 | Method | Path | Permission | Fungsi |
 | :--- | :--- | :--- | :--- |
-| POST | `/vehicles/{id}/attachments` | `vehicles.update` | Upload thumbnail atau dokumen kendaraan |
+| POST | `/vehicles/{id}/attachments` | `vehicles.update` | Upload thumbnail, foto, atau dokumen kendaraan |
 | POST | `/crews/{id}/attachments` | `crews.update` | Upload dokumen crew (foto SIM) |
 
 Payload multipart:
 
 ```
-category: thumbnail | document
+category: thumbnail | photo | document
 label: STNK / KIR / SIM A / ...
 expires_at: 2027-01-31 (opsional)
 file: <file>
@@ -289,19 +290,21 @@ file: <file>
 
 Validasi file:
 - `thumbnail`: jpg/jpeg/png/webp, maks. 5 MB.
+- `photo`: jpg/jpeg/png/webp, maks. 5 MB, jumlah bebas.
 - `document`: jpg/jpeg/png/webp/pdf, maks. 10 MB.
 
 Perilaku:
-- File disimpan dengan nama acak: thumbnail di `storage/app/public/vehicles/{id}`, dokumen di `storage/app/private/vehicles/{id}` atau `crews/{id}`.
+- File disimpan dengan nama acak: thumbnail & foto di `storage/app/public/vehicles/{id}`, dokumen di `storage/app/private/vehicles/{id}` atau `crews/{id}`.
 - Upload `thumbnail` baru otomatis menghapus thumbnail lama (file + row).
+- Upload `photo` baru tidak menghapus thumbnail maupun foto sebelumnya.
 - Hapus kendaraan/crew ikut menghapus seluruh file & row attachment-nya.
 - Response attachment berisi `id`, `category`, `label`, `url`, `original_name`, `mime_type`, `size`, `expires_at`.
-- Crew hanya menerima thumbnail kendaraan; daftar dokumen disembunyikan kecuali user punya `media.view`.
+- Crew hanya menerima thumbnail dan foto kendaraan (bukan dokumen); daftar dokumen disembunyikan kecuali user punya `media.view`.
 
 ### Gallery Media
 | Method | Path | Permission | Fungsi |
 | :--- | :--- | :--- | :--- |
-| GET | `/media?q=&category=&attachable_type=&per_page=` | `media.view` | List + cari semua thumbnail/dokumen |
+| GET | `/media?q=&category=&attachable_type=&per_page=` | `media.view` | List + cari semua thumbnail/foto/dokumen |
 | PUT | `/media/{id}` | `media.update` | Edit `label` / `expires_at` |
 | POST | `/media/{id}/replace` | `media.update` | Ganti isi file (metadata & owner tetap) |
 | DELETE | `/media/{id}` | `media.delete` | Hapus file + row |
@@ -310,7 +313,7 @@ Perilaku:
 Perilaku gallery:
 - Setiap item menyertakan `owner` (`vehicle`/`crew` + id + nama), `category`, `label`, `url`, `original_name`, `mime_type`, `size`, `expires_at`.
 - `q` mencari di `label` dan `original_name`.
-- `url` thumbnail = URL publik; `url` dokumen = signed URL berlaku 30 menit.
+- `url` thumbnail & foto = URL publik; `url` dokumen = signed URL berlaku 30 menit.
 - `replace` memakai aturan tipe & ukuran yang sama dengan upload; file lama dihapus.
 - Gallery hanya menampilkan lampiran yang terdaftar di DB (bukan scan file liar di disk).
 
@@ -443,9 +446,9 @@ Perilaku:
 | :--- | :--- | :--- | :--- |
 | GET | `/public/vehicles` | publik (throttle 60/menit) | Daftar kendaraan aktif untuk landing page |
 
-- Hanya `status = active`, eager load `vehicleType` dan `thumbnail`, urut `code` ascending, tanpa pagination.
-- Field: `id`, `code`, `name`, `plate_number`, `seat_capacity`, `year`, `vehicle_type { id, name }`, `thumbnail_url`. `year` dan `thumbnail_url` bisa null.
-- `notes`, status internal, dokumen, dan lampiran tidak pernah dikirim. Response memuat `meta.total`.
+- Hanya `status = active`, eager load `vehicleType`, `thumbnail`, dan `photos`, urut `code` ascending, tanpa pagination.
+- Field: `id`, `code`, `name`, `plate_number`, `seat_capacity`, `year`, `vehicle_type { id, name }`, `thumbnail_url` (cover), `photos: [{ id, url }]`. `year` dan `thumbnail_url` bisa null; `photos` bisa array kosong.
+- `notes`, status internal, dan dokumen tidak pernah dikirim. Response memuat `meta.total`.
 
 ### Profil Perusahaan
 | Method | Path | Permission | Fungsi |
@@ -540,8 +543,8 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
   - Driver/kondektur tanpa SIM diterima (SIM inventaris opsional).
   - Unique kendaraan+tanggal.
   - Daily view: kendaraan tanpa record muncul `ready` + `is_recorded=false`; record `maintenance` menimpa.
-- Lampiran: upload thumbnail & dokumen (fake Storage), thumbnail baru menggantikan lama, file non-image ditolak untuk thumbnail, PDF diterima untuk dokumen, hapus attachment menghapus file, crew read-only 403.
-- Gallery: list + search `q` & filter category, replace file (file lama hilang), edit label/expires_at, hapus, signed URL dokumen bisa diakses tanpa token dan expired setelah 30 menit.
+- Lampiran: upload thumbnail, foto (multi, tidak menghapus lama), & dokumen (fake Storage), thumbnail baru menggantikan lama, file non-image ditolak untuk thumbnail/foto, PDF diterima untuk dokumen, hapus attachment menghapus file, crew read-only 403 & crew tidak bisa upload foto.
+- Gallery: list + search `q` & filter category, foto (thumbnail & photo) tampil dengan URL publik, replace file (file lama hilang; photo menolak PDF), edit label/expires_at, hapus, signed URL dokumen bisa diakses tanpa token dan expired setelah 30 menit.
 - User & role: CRUD, assign role, role dipakai tidak bisa dihapus, tidak bisa hapus diri sendiri.
 - Booking: create single/multi bus dengan harga + DP per armada, total/DP dihitung server, customer/marketing wajib, driver/kondektur opsional, DP 0/parsial/penuh + validasi DP per armada <= harga armada, konflik bus/crew rollback, update header (DP booking diabaikan), update harga/DP via `vehicles`, DP lama dipertahankan bila item tidak mengirim `dp_amount`, settlement per bus dipertahankan saat edit, edit tanggal/bus/crew atomik + rollback konflik, crew per bus berlaku semua tanggal, booking ID stabil, `booking_code` format & unik, sort list, cancel seluruh booking, schedule lock, public schedule hanya thumbnail + crew toggle, crew 403, settle/pelunasan idempoten tanpa menimpa DP (422 cancelled/zero-price, schedule tetap), bulk settle atomik + hitungan settled/already_paid.
 - Print: kwitansi JSON (shape, harga + DP + pelunasan per bus, total/DP/pelunasan/`paid_amount`/sisa, `received_by_name`, permission admin 200/crew 403), SPJ JSON (shape, `spj_number`, driver/kondektur, permission admin 200/crew 403, jadwal manual tanpa booking 422), kwitansi PDF (kolom Harga/DP/Pelunasan per bus, A4 satu halaman) & SPJ PDF (`application/pdf`, body `%PDF`, nama file aman, permission crew 403, jadwal manual tanpa booking 422).
@@ -566,10 +569,10 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Hanya superadmin yang bisa kelola role/permission; admin mengelola operasional + user.
 - Database: SQLite untuk lokal & test, PostgreSQL untuk production. Migrasi dibuat portable; tidak ada raw SQL spesifik database.
 - File disimpan di disk `public`; `storage:link` wajib dijalankan saat deploy.
-- Thumbnail kendaraan maksimal 1; dokumen bebas jumlahnya. Crew hanya dokumen (foto SIM), tanpa foto profil.
+- Thumbnail kendaraan maksimal 1 (cover); foto (`photo`) bebas jumlahnya. Dokumen bebas jumlahnya. Crew hanya dokumen (foto SIM), tanpa foto profil.
 - Crew master generik (tanpa tipe); role driver/kondektur/marketing hanya ditentukan saat penugasan di booking atau jadwal manual. SIM opsional sebagai inventaris.
 - Gallery berbasis tabel `attachments` (bukan scan disk seperti LandingPage), jadi file di luar DB tidak muncul.
-- Thumbnail disajikan publik; dokumen lewat signed URL 30 menit. Belum ada virus scan/watermark.
+- Thumbnail & foto disajikan publik; dokumen lewat signed URL 30 menit. Belum ada virus scan/watermark.
 - Booking memakai customer inline (belum ada master customer), satu marketing per booking, dan satu driver + satu kondektur opsional per bus.
 - Booking mengunci schedule segera saat dibuat; edit tanggal/bus/crew memakai PUT atomik (rebuild schedule), cancel = seluruh booking. Belum ada partial cancel.
 - Harga/DP/pelunasan integer rupiah; belum ada payment gateway/riwayat pembayaran (settle hanya mencatat nominal pelunasan, bukan transaksi pembayaran).
@@ -580,7 +583,7 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Master tipe kendaraan, CRUD kendaraan, crew: selesai.
 - Crew master generik tanpa tipe; role driver/kondektur/marketing hanya ditentukan saat booking/jadwal; `has_sim` di crew API: selesai.
 - Jadwal single/range, daily view, aturan konflik & rollback: selesai.
-- Lampiran (thumbnail kendaraan, dokumen STNK/KIR, SIM crew) + gallery media: selesai.
+- Lampiran (thumbnail cover kendaraan, foto kendaraan multi, dokumen STNK/KIR, SIM crew) + gallery media: selesai.
 - Jadwal publik (`GET /public/schedules`) + toggle `show_crew` (`GET/PUT /settings/public-schedule`): selesai.
 - Kendaraan publik (`GET /public/vehicles`): selesai.
 - Profil perusahaan (`GET/PUT /settings/company`, `POST/DELETE /settings/company/logo`, `GET /public/company`), termasuk bank & alamat kantor: selesai.
@@ -594,7 +597,7 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Master fasilitas (`GET/POST /facilities`, `GET/PUT/DELETE /facilities/{id}`) + `facility_ids` per booking (`booking_facilities`): selesai.
 - Migrasi baru: `booking_vehicles.price`, `booking_vehicles.dp_amount`, `booking_vehicles.settlement_amount`, `bookings.settlement_amount`, `bookings.booking_code` (unik), `company_settings.tagline`.
 - Seeder role + superadmin (password production wajib diisi): selesai.
-- Test: `php artisan test` → 146 passed.
+- Test: `php artisan test` → 156 passed.
 - Full reset production 8 Des 2026 dan reset ulang 9 Des 2026: akun `admin@mitratrans.com` (superadmin) + `crew@mitratrans.com` (crew); kendaraan, tipe kendaraan, crew, jadwal, booking, lampiran/file dihapus; role/permission, company settings, public-schedule settings, dan 4 master fasilitas dipertahankan. Backup terbaru `db-20261209-095359.dump`; restore check OK.
 - Deviasi/penyesuaian saat implementasi:
   - Admin diberi `roles.view` agar bisa memilih role saat membuat user; CRUD role tetap hanya superadmin.

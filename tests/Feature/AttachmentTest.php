@@ -145,7 +145,79 @@ class AttachmentTest extends TestCase
         $this->upload("/api/v1/crews/{$crew->id}/attachments", [
             'category' => 'thumbnail',
             'file' => UploadedFile::fake()->image('foto.jpg'),
-        ])->assertStatus(422);
+        ])->assertStatus(422)
+            ->assertJsonPath('success', false);
+
+        $this->upload("/api/v1/crews/{$crew->id}/attachments", [
+            'category' => 'photo',
+            'file' => UploadedFile::fake()->image('foto.jpg'),
+        ])->assertStatus(422)
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('message', 'Crew hanya mendukung lampiran dokumen.');
+
+        $this->assertDatabaseCount('attachments', 1);
+    }
+
+    public function test_vehicle_photo_upload_stores_multiple_public_files(): void
+    {
+        $vehicle = $this->makeVehicle();
+
+        $first = $this->upload("/api/v1/vehicles/{$vehicle->id}/attachments", [
+            'category' => 'photo',
+            'label' => 'Interior',
+            'file' => UploadedFile::fake()->image('interior.jpg', 600, 400),
+        ])->assertCreated()
+            ->assertJsonPath('data.category', 'photo');
+
+        $second = $this->upload("/api/v1/vehicles/{$vehicle->id}/attachments", [
+            'category' => 'photo',
+            'file' => UploadedFile::fake()->image('eksterior.jpg', 800, 600),
+        ])->assertCreated()
+            ->assertJsonPath('data.category', 'photo');
+
+        $this->assertDatabaseCount('attachments', 2);
+        Storage::disk('public')->assertExists($first->json('data.path'));
+        Storage::disk('public')->assertExists($second->json('data.path'));
+        $this->assertStringNotContainsString('signature=', $first->json('data.url'));
+        $this->assertNotNull($second->json('data.url'));
+    }
+
+    public function test_uploading_photo_keeps_thumbnail_and_existing_photos(): void
+    {
+        $vehicle = $this->makeVehicle();
+
+        $thumbnailPath = $this->upload("/api/v1/vehicles/{$vehicle->id}/attachments", [
+            'category' => 'thumbnail',
+            'file' => UploadedFile::fake()->image('cover.jpg'),
+        ])->assertCreated()->json('data.path');
+
+        $photoPath = $this->upload("/api/v1/vehicles/{$vehicle->id}/attachments", [
+            'category' => 'photo',
+            'file' => UploadedFile::fake()->image('foto-1.jpg'),
+        ])->assertCreated()->json('data.path');
+
+        $this->upload("/api/v1/vehicles/{$vehicle->id}/attachments", [
+            'category' => 'photo',
+            'file' => UploadedFile::fake()->image('foto-2.jpg'),
+        ])->assertCreated();
+
+        Storage::disk('public')->assertExists($thumbnailPath);
+        Storage::disk('public')->assertExists($photoPath);
+        $this->assertDatabaseCount('attachments', 3);
+        $this->assertDatabaseHas('attachments', ['path' => $thumbnailPath, 'category' => 'thumbnail']);
+        $this->assertDatabaseHas('attachments', ['path' => $photoPath, 'category' => 'photo']);
+    }
+
+    public function test_photo_rejects_non_image(): void
+    {
+        $vehicle = $this->makeVehicle();
+
+        $this->upload("/api/v1/vehicles/{$vehicle->id}/attachments", [
+            'category' => 'photo',
+            'file' => UploadedFile::fake()->create('stnk.pdf', 100, 'application/pdf'),
+        ])->assertStatus(422)
+            ->assertJsonPath('success', false)
+            ->assertJsonValidationErrors('file');
     }
 
     public function test_crew_role_cannot_upload_attachments(): void

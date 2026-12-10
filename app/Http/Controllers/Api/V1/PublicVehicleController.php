@@ -11,7 +11,7 @@ class PublicVehicleController extends Controller
     public function index(): JsonResponse
     {
         $vehicles = Vehicle::query()
-            ->with(['vehicleType', 'thumbnail'])
+            ->with(['vehicleType', 'thumbnail', 'photos'])
             ->where('status', 'active')
             ->orderBy('code')
             ->get();
@@ -30,6 +30,10 @@ class PublicVehicleController extends Controller
                     'name' => $vehicle->vehicleType->name,
                 ],
                 'thumbnail_url' => $vehicle->thumbnail_url,
+                'photos' => $vehicle->photos->map(fn ($photo) => [
+                    'id' => $photo->id,
+                    'url' => $photo->url,
+                ])->values(),
             ])->values(),
             'meta' => [
                 'total' => $vehicles->count(),
