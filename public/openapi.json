@@ -3323,6 +3323,12 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "phone": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "logo_url": {
                                                     "type": "null"
                                                 },
@@ -3354,6 +3360,7 @@
                                             "required": [
                                                 "name",
                                                 "tagline",
+                                                "phone",
                                                 "logo_url",
                                                 "bank_name",
                                                 "bank_account_number",
@@ -3425,6 +3432,12 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "phone": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "logo_url": {
                                                     "type": "null"
                                                 },
@@ -3456,6 +3469,7 @@
                                             "required": [
                                                 "name",
                                                 "tagline",
+                                                "phone",
                                                 "logo_url",
                                                 "bank_name",
                                                 "bank_account_number",
@@ -3498,6 +3512,13 @@
                                             "null"
                                         ],
                                         "maxLength": 100
+                                    },
+                                    "phone": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 30
                                     },
                                     "bank_name": {
                                         "type": [
@@ -3561,6 +3582,12 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "phone": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "logo_url": {
                                                     "type": "null"
                                                 },
@@ -3592,6 +3619,7 @@
                                             "required": [
                                                 "name",
                                                 "tagline",
+                                                "phone",
                                                 "logo_url",
                                                 "bank_name",
                                                 "bank_account_number",
@@ -3675,6 +3703,12 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "phone": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "logo_url": {
                                                     "type": "null"
                                                 },
@@ -3706,6 +3740,7 @@
                                             "required": [
                                                 "name",
                                                 "tagline",
+                                                "phone",
                                                 "logo_url",
                                                 "bank_name",
                                                 "bank_account_number",
@@ -3766,6 +3801,12 @@
                                                         "null"
                                                     ]
                                                 },
+                                                "phone": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
                                                 "logo_url": {
                                                     "type": "null"
                                                 },
@@ -3797,6 +3838,7 @@
                                             "required": [
                                                 "name",
                                                 "tagline",
+                                                "phone",
                                                 "logo_url",
                                                 "bank_name",
                                                 "bank_account_number",

@@ -133,7 +133,8 @@ class CompanySettingTest extends TestCase
             ->assertJsonPath('data.bank_name', null)
             ->assertJsonPath('data.bank_account_number', null)
             ->assertJsonPath('data.bank_account_name', null)
-            ->assertJsonPath('data.office_address', null);
+            ->assertJsonPath('data.office_address', null)
+            ->assertJsonPath('data.phone', null);
     }
 
     public function test_admin_can_update_tagline_and_public_endpoint_reflects_it(): void
@@ -172,12 +173,14 @@ class CompanySettingTest extends TestCase
             'bank_account_number' => '1234567890',
             'bank_account_name' => 'PT Mitra Trans',
             'office_address' => 'Jl. Contoh No. 1, Bandung',
+            'phone' => '0271-123456',
         ])->assertOk()
             ->assertJsonPath('success', true)
             ->assertJsonPath('data.bank_name', 'BCA')
             ->assertJsonPath('data.bank_account_number', '1234567890')
             ->assertJsonPath('data.bank_account_name', 'PT Mitra Trans')
-            ->assertJsonPath('data.office_address', 'Jl. Contoh No. 1, Bandung');
+            ->assertJsonPath('data.office_address', 'Jl. Contoh No. 1, Bandung')
+            ->assertJsonPath('data.phone', '0271-123456');
 
         $this->getJson('/api/v1/settings/company')
             ->assertOk()
@@ -191,7 +194,17 @@ class CompanySettingTest extends TestCase
             ->assertJsonPath('data.bank_name', 'BCA')
             ->assertJsonPath('data.bank_account_number', '1234567890')
             ->assertJsonPath('data.bank_account_name', 'PT Mitra Trans')
-            ->assertJsonPath('data.office_address', 'Jl. Contoh No. 1, Bandung');
+            ->assertJsonPath('data.office_address', 'Jl. Contoh No. 1, Bandung')
+            ->assertJsonPath('data.phone', '0271-123456');
+    }
+
+    public function test_phone_longer_than_30_characters_is_rejected(): void
+    {
+        $this->actingAsAdmin();
+
+        $this->putJson('/api/v1/settings/company', ['phone' => str_repeat('1', 31)])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('phone');
     }
 
     public function test_bank_name_longer_than_100_characters_is_rejected(): void

@@ -345,7 +345,7 @@ Versi PDF: `GET /bookings/{id}/kwitansi/pdf` dan `GET /schedules/{id}/spj/pdf`. 
 {
   "success": true,
   "data": {
-    "company": { "name": "...", "tagline": "...", "logo_url": "...", "office_address": "...", "bank_name": "...", "bank_account_number": "...", "bank_account_name": "..." },
+    "company": { "name": "...", "tagline": "...", "phone": "...", "logo_url": "...", "office_address": "...", "bank_name": "...", "bank_account_number": "...", "bank_account_name": "..." },
     "booking_code": "BK-20261210-0001",
     "customer_name": "Rina", "customer_phone": "0812...", "customer_email": "...", "customer_address": "...",
     "marketing": { "id": 2, "name": "Marketing 01" },
@@ -366,7 +366,7 @@ Versi PDF: `GET /bookings/{id}/kwitansi/pdf` dan `GET /schedules/{id}/spj/pdf`. 
 {
   "success": true,
   "data": {
-    "company": { "name": "...", "tagline": "...", "logo_url": "...", "office_address": "...", "bank_name": "...", "bank_account_number": "...", "bank_account_name": "..." },
+    "company": { "name": "...", "tagline": "...", "phone": "...", "logo_url": "...", "office_address": "...", "bank_name": "...", "bank_account_number": "...", "bank_account_name": "..." },
     "spj_number": "BK-20261210-0001-B-01",
     "booking_code": "BK-20261210-0001",
     "schedule_date": "2026-12-10",

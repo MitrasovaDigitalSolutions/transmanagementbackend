@@ -10,6 +10,7 @@ class CompanySetting extends Model
     protected $fillable = [
         'name',
         'tagline',
+        'phone',
         'logo_path',
         'bank_name',
         'bank_account_number',

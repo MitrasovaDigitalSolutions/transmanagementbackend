@@ -71,8 +71,8 @@ Base URL: `/api/v1`. Kirim header `Authorization: Bearer <token>` untuk endpoint
 | Jadwal publik | `GET /public/schedules` (publik, throttle 60/menit) |
 | Kendaraan publik | `GET /public/vehicles` (publik, throttle 60/menit) |
 | Pengaturan | `GET/PUT /settings/public-schedule` (tampilkan/sembunyikan crew di jadwal publik) |
-| Profil perusahaan | `GET/PUT /settings/company`, `POST/DELETE /settings/company/logo` (nama, tagline, logo, bank, alamat kantor) |
-| Profil perusahaan publik | `GET /public/company` (publik, throttle 60/menit; nama, tagline, logo, bank, alamat kantor) |
+| Profil perusahaan | `GET/PUT /settings/company`, `POST/DELETE /settings/company/logo` (nama, tagline, telepon, logo, bank, alamat kantor) |
+| Profil perusahaan publik | `GET /public/company` (publik, throttle 60/menit; nama, tagline, telepon, logo, bank, alamat kantor) |
 | User | `GET/POST /users`, `GET/PUT/DELETE /users/{id}` |
 | Role | `GET/POST /roles`, `GET/PUT/DELETE /roles/{id}`, `GET /permissions` |
 | Media | `GET /media`, `PUT /media/{id}`, `POST /media/{id}/replace`, `DELETE /media/{id}` |

@@ -1,6 +1,6 @@
 # TransManagement — Rencana Backend Manajemen Armada
 
-Status: **implementasi selesai (M1-M5)** - 156 test hijau. Catatan operasional ada di bagian 11.
+Status: **implementasi selesai (M1-M5)** - 157 test hijau. Catatan operasional ada di bagian 11.
 
 ## 1. Tujuan & Scope
 
@@ -226,6 +226,7 @@ Satu baris global (`PublicScheduleSetting::current()`), dibuat otomatis saat per
 | id | bigint | PK |
 | name | string(150), nullable | nama perusahaan |
 | tagline | string(100), nullable | tagline perusahaan |
+| phone | string(30), nullable | nomor telepon perusahaan |
 | logo_path | string, nullable | path logo di disk `public` |
 | bank_name | string(100), nullable | nama bank |
 | bank_account_number | string(50), nullable | nomor rekening |
@@ -459,8 +460,8 @@ Perilaku:
 | DELETE | `/settings/company/logo` | `settings.update` | Hapus logo |
 | GET | `/public/company` | publik (throttle 60/menit) | Nama, tagline, logo, bank, alamat kantor untuk landing page |
 
-- Response admin & publik memuat `name`, `tagline`, `logo_url`, `bank_name`, `bank_account_number`, `bank_account_name`, `office_address`; `logo_path` tidak pernah dikirim.
-- `PUT` menerima field mana pun (semua `sometimes`): `name` (jika ada wajib, maks. 150), `tagline` (maks. 100), `bank_name` (maks. 100), `bank_account_number` (maks. 50), `bank_account_name` (maks. 150), `office_address` (text). Nullable.
+- Response admin & publik memuat `name`, `tagline`, `phone`, `logo_url`, `bank_name`, `bank_account_number`, `bank_account_name`, `office_address`; `logo_path` tidak pernah dikirim.
+- `PUT` menerima field mana pun (semua `sometimes`): `name` (jika ada wajib, maks. 150), `tagline` (maks. 100), `phone` (maks. 30), `bank_name` (maks. 100), `bank_account_number` (maks. 50), `bank_account_name` (maks. 150), `office_address` (text). Nullable.
 - Logo: jpg/jpeg/png/webp, maks. 5 MB, disimpan di `storage/app/public/company`. Upload baru menghapus file lama.
 - Hapus logo menghapus file fisik dan mengosongkan `logo_path`.
 
@@ -548,7 +549,7 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - User & role: CRUD, assign role, role dipakai tidak bisa dihapus, tidak bisa hapus diri sendiri.
 - Booking: create single/multi bus dengan harga + DP per armada, total/DP dihitung server, customer/marketing wajib, driver/kondektur opsional, DP 0/parsial/penuh + validasi DP per armada <= harga armada, konflik bus/crew rollback, update header (DP booking diabaikan), update harga/DP via `vehicles`, DP lama dipertahankan bila item tidak mengirim `dp_amount`, settlement per bus dipertahankan saat edit, edit tanggal/bus/crew atomik + rollback konflik, crew per bus berlaku semua tanggal, booking ID stabil, `booking_code` format & unik, sort list, cancel seluruh booking, schedule lock, public schedule hanya thumbnail + crew toggle, crew 403, settle/pelunasan idempoten tanpa menimpa DP (422 cancelled/zero-price, schedule tetap), bulk settle atomik + hitungan settled/already_paid.
 - Print: kwitansi JSON (shape, harga + DP + pelunasan per bus, total/DP/pelunasan/`paid_amount`/sisa, `received_by_name`, permission admin 200/crew 403), SPJ JSON (shape, `spj_number`, driver/kondektur, permission admin 200/crew 403, jadwal manual tanpa booking 422), kwitansi PDF (kolom Harga/DP/Pelunasan per bus, A4 satu halaman) & SPJ PDF (`application/pdf`, body `%PDF`, nama file aman, permission crew 403, jadwal manual tanpa booking 422).
-- Company setting: tagline default null, update, tampil di admin & publik, maks. 100 ditolak.
+- Company setting: tagline default null, update, tampil di admin & publik, maks. 100 ditolak; phone default null, update, tampil di admin & publik, maks. 30 ditolak.
 - Fasilitas: CRUD, nama unik, filter `active`, delete ditolak jika dipakai booking, crew 403; booking create/update dengan `facility_ids`, update tanpa `facility_ids` mempertahankan, fasilitas invalid/nonaktif ditolak, response memuat `facilities`.
 
 ## 9. Milestone
@@ -597,7 +598,7 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Master fasilitas (`GET/POST /facilities`, `GET/PUT/DELETE /facilities/{id}`) + `facility_ids` per booking (`booking_facilities`): selesai.
 - Migrasi baru: `booking_vehicles.price`, `booking_vehicles.dp_amount`, `booking_vehicles.settlement_amount`, `bookings.settlement_amount`, `bookings.booking_code` (unik), `company_settings.tagline`.
 - Seeder role + superadmin (password production wajib diisi): selesai.
-- Test: `php artisan test` → 156 passed.
+- Test: `php artisan test` → 157 passed.
 - Full reset production 8 Des 2026 dan reset ulang 9 Des 2026: akun `admin@mitratrans.com` (superadmin) + `crew@mitratrans.com` (crew); kendaraan, tipe kendaraan, crew, jadwal, booking, lampiran/file dihapus; role/permission, company settings, public-schedule settings, dan 4 master fasilitas dipertahankan. Backup terbaru `db-20261209-095359.dump`; restore check OK.
 - Deviasi/penyesuaian saat implementasi:
   - Admin diberi `roles.view` agar bisa memilih role saat membuat user; CRUD role tetap hanya superadmin.

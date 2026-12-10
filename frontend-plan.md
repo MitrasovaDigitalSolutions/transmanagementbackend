@@ -446,9 +446,9 @@ Aturan:
 
 ### 8.13 Profil Perusahaan (admin/superadmin)
 
-- Form profil perusahaan: `GET/PUT /settings/company`, body `{ name?, tagline?, bank_name?, bank_account_number?, bank_account_name?, office_address? }` (semua opsional; `name` jika dikirim wajib, maks. 150; `tagline` maks. 100; bank_name maks. 100; bank_account_number maks. 50; bank_account_name maks. 150; office_address text).
+- Form profil perusahaan: `GET/PUT /settings/company`, body `{ name?, tagline?, phone?, bank_name?, bank_account_number?, bank_account_name?, office_address? }` (semua opsional; `name` jika dikirim wajib, maks. 150; `tagline` maks. 100; `phone` maks. 30; bank_name maks. 100; bank_account_number maks. 50; bank_account_name maks. 150; office_address text).
 - Logo: `POST /settings/company/logo` multipart field `logo` (jpg/jpeg/png/webp, maks. 5 MB), hapus `DELETE /settings/company/logo`.
-- Response admin & publik: `{ name, tagline, logo_url, bank_name, bank_account_number, bank_account_name, office_address }`, semua `string | null`. `logo_path` tidak pernah dikirim.
+- Response admin & publik: `{ name, tagline, phone, logo_url, bank_name, bank_account_number, bank_account_name, office_address }`, semua `string | null`. `logo_path` tidak pernah dikirim.
 - Field bank & alamat kantor ditampilkan sebagai info kontak bisnis di halaman profil perusahaan dan landing page.
 - Preview logo memakai `logo_url` (URL publik); fallback ke inisial/nama jika null.
 - Endpoint publik untuk landing page: `GET /public/company`, rate limit 60/menit, bentuk response sama.
