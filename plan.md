@@ -228,14 +228,16 @@ Satu baris global (`PublicScheduleSetting::current()`), dibuat otomatis saat per
 | name | string(150), nullable | nama perusahaan |
 | tagline | string(100), nullable | tagline perusahaan |
 | phone | string(30), nullable | nomor telepon perusahaan |
+| admin_name | string(100), nullable | nama admin penanda tangan kwitansi/SPJ |
 | logo_path | string, nullable | path logo di disk `public` |
+| admin_signature_path | string, nullable | path tanda tangan admin (PNG) di disk `public` |
 | bank_name | string(100), nullable | nama bank |
 | bank_account_number | string(50), nullable | nomor rekening |
 | bank_account_name | string(150), nullable | nama pemilik rekening |
 | office_address | text, nullable | alamat kantor |
 | timestamps | | |
 
-Satu baris global (`CompanySetting::current()`), dibuat otomatis saat pertama diakses. `logo_path` selalu hidden dan diganti `logo_url` di response. `bank_name`, `bank_account_number`, `bank_account_name`, dan `office_address` adalah info kontak bisnis (bukan rahasia), ikut dikirim di endpoint publik.
+Satu baris global (`CompanySetting::current()`), dibuat otomatis saat pertama diakses. `logo_path` dan `admin_signature_path` selalu hidden dan diganti `logo_url`/`admin_signature_url` di response. `bank_name`, `bank_account_number`, `bank_account_name`, dan `office_address` adalah info kontak bisnis (bukan rahasia), ikut dikirim di endpoint publik. `admin_name`/`admin_signature_url` hanya dikirim di endpoint admin, tidak pernah di `GET /public/company`.
 
 ## 5. API Endpoints
 
@@ -486,16 +488,19 @@ Perilaku:
 ### Profil Perusahaan
 | Method | Path | Permission | Fungsi |
 | :--- | :--- | :--- | :--- |
-| GET | `/settings/company` | `settings.update` | Baca nama, tagline, logo, bank, alamat kantor |
-| PUT | `/settings/company` | `settings.update` | Ubah `name`/`tagline`/`bank_name`/`bank_account_number`/`bank_account_name`/`office_address` (semua opsional) |
+| GET | `/settings/company` | `settings.update` | Baca nama, tagline, admin, logo, tanda tangan admin, bank, alamat kantor |
+| PUT | `/settings/company` | `settings.update` | Ubah `name`/`tagline`/`phone`/`admin_name`/`bank_name`/`bank_account_number`/`bank_account_name`/`office_address` (semua opsional) |
 | POST | `/settings/company/logo` | `settings.update` | Upload logo (multipart `logo`) |
 | DELETE | `/settings/company/logo` | `settings.update` | Hapus logo |
-| GET | `/public/company` | publik (throttle 60/menit) | Nama, tagline, logo, bank, alamat kantor untuk landing page |
+| POST | `/settings/company/admin-signature` | `settings.update` | Upload tanda tangan admin (multipart `signature`, PNG, maks. 2 MB) |
+| DELETE | `/settings/company/admin-signature` | `settings.update` | Hapus tanda tangan admin |
+| GET | `/public/company` | publik (throttle 60/menit) | Nama, tagline, logo, bank, alamat kantor untuk landing page (tanpa data admin) |
 
-- Response admin & publik memuat `name`, `tagline`, `phone`, `logo_url`, `bank_name`, `bank_account_number`, `bank_account_name`, `office_address`; `logo_path` tidak pernah dikirim.
-- `PUT` menerima field mana pun (semua `sometimes`): `name` (jika ada wajib, maks. 150), `tagline` (maks. 100), `phone` (maks. 30), `bank_name` (maks. 100), `bank_account_number` (maks. 50), `bank_account_name` (maks. 150), `office_address` (text). Nullable.
+- Response admin memuat `name`, `tagline`, `phone`, `admin_name`, `logo_url`, `admin_signature_url`, `bank_name`, `bank_account_number`, `bank_account_name`, `office_address`. Response publik hanya memuat field non-admin. `logo_path` dan `admin_signature_path` tidak pernah dikirim.
+- `PUT` menerima field mana pun (semua `sometimes`): `name` (jika ada wajib, maks. 150), `tagline` (maks. 100), `phone` (maks. 30), `admin_name` (maks. 100), `bank_name` (maks. 100), `bank_account_number` (maks. 50), `bank_account_name` (maks. 150), `office_address` (text). Nullable.
 - Logo: jpg/jpeg/png/webp, maks. 5 MB, disimpan di `storage/app/public/company`. Upload baru menghapus file lama.
 - Hapus logo menghapus file fisik dan mengosongkan `logo_path`.
+- Tanda tangan admin: hanya PNG transparan, maks. 2 MB, disimpan di `storage/app/public/company/signatures`. Upload baru menghapus file lama; hapus menghapus file fisik dan mengosongkan `admin_signature_path`.
 
 ### User & Role
 | Method | Path | Permission |
@@ -581,8 +586,8 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Gallery: list + search `q` & filter category, foto (thumbnail & photo) tampil dengan URL publik, replace file (file lama hilang; photo menolak PDF), edit label/expires_at, hapus, signed URL dokumen bisa diakses tanpa token dan expired setelah 30 menit.
 - User & role: CRUD, assign role, role dipakai tidak bisa dihapus, tidak bisa hapus diri sendiri.
 - Booking: create single/multi bus dengan harga + DP per armada, total/DP dihitung server, customer/marketing wajib, driver/kondektur opsional, DP 0/parsial/penuh + validasi DP per armada <= harga armada, konflik bus/crew rollback, update header (DP booking diabaikan), update harga/DP via `vehicles`, DP lama dipertahankan bila item tidak mengirim `dp_amount`, settlement per bus dipertahankan saat edit, edit tanggal/bus/crew atomik + rollback konflik, crew per bus berlaku semua tanggal, booking ID stabil, `booking_code` format & unik, sort list, cancel seluruh booking, schedule lock, public schedule hanya thumbnail + crew toggle, crew 403, settle/pelunasan idempoten tanpa menimpa DP (422 cancelled/zero-price, schedule tetap), bulk settle atomik + hitungan settled/already_paid.
-- Print: kwitansi JSON (shape, harga + DP + pelunasan per bus, total/DP/pelunasan/`paid_amount`/sisa, `received_by_name`, permission admin 200/crew 403), SPJ JSON (shape, `spj_number`, driver/kondektur, permission admin 200/crew 403, jadwal manual tanpa booking 422), kwitansi PDF (kolom Harga/DP/Pelunasan per bus, A4 satu halaman) & SPJ PDF (`application/pdf`, body `%PDF`, nama file aman, permission crew 403, jadwal manual tanpa booking 422).
-- Company setting: tagline default null, update, tampil di admin & publik, maks. 100 ditolak; phone default null, update, tampil di admin & publik, maks. 30 ditolak.
+- Print: kwitansi JSON (shape, harga + DP + pelunasan per bus, total/DP/pelunasan/`paid_amount`/sisa, objek `admin`, `received_by_name` dari admin, permission admin 200/crew 403), SPJ JSON (shape, `spj_number`, objek `admin`, driver/kondektur, permission admin 200/crew 403, jadwal manual tanpa booking 422), kwitansi PDF (kolom Harga/DP/Pelunasan per bus, tanda tangan admin base64, A4 satu halaman) & SPJ PDF (`application/pdf`, body `%PDF`, nama file aman, permission crew 403, jadwal manual tanpa booking 422).
+- Company setting: tagline default null, update, tampil di admin & publik, maks. 100 ditolak; phone default null, update, tampil di admin & publik, maks. 30 ditolak; `admin_name` default null, update, tampil di admin, maks. 100 ditolak; endpoint publik tidak memuat `admin_name`/`admin_signature_url`; upload tanda tangan PNG (URL non-null, file ada), ganti menghapus file lama, hapus mengosongkan path, non-PNG ditolak, crew 403/guest 401.
 - Fasilitas: CRUD, nama unik, filter `active`, delete ditolak jika dipakai booking, crew 403; booking create/update dengan `facility_ids`, update tanpa `facility_ids` mempertahankan, fasilitas invalid/nonaktif ditolak, response memuat `facilities`.
 - Analytics: KPI revenue/gross/outstanding dari booking confirmed + cancelled count/passenger/avg, trend day/week/month + `date_basis=created_at`, breakdown marketing/tipe kendaraan/alokasi revenue/kendaraan/payments/destinasi/fasilitas, utilisasi hari kalender dengan kendaraan aktif/nonaktif, filter marketing/tipe/status, default bulan berjalan Asia/Jakarta, validasi `to >= from`/granularity/date_basis, crew 403, guest 401.
 - Laporan: laporan kendaraan multi-bus confirmed + cancelled (nilai per bus price/DP/settlement, paid/outstanding, booked days, utilisasi, driver/kondektur days, detail booking + schedule dates, total distinct), laporan marketing (booking/cancelled, gross/DP/settlement/paid/outstanding, average, penumpang, customer unik ternormalisasi, detail vehicle/fasilitas), `include_bookings=false` menghilangkan detail, filter `vehicle_id`/`vehicle_type_id`/`marketing_id`/`status`, periode kosong nol/baris kosong, validasi `to >= from` & ID tidak ada, crew 403, guest 401.
@@ -622,10 +627,10 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Lampiran (thumbnail cover kendaraan, foto kendaraan multi, dokumen STNK/KIR, SIM crew) + gallery media: selesai.
 - Jadwal publik (`GET /public/schedules`) + toggle `show_crew` (`GET/PUT /settings/public-schedule`): selesai.
 - Kendaraan publik (`GET /public/vehicles`): selesai.
-- Profil perusahaan (`GET/PUT /settings/company`, `POST/DELETE /settings/company/logo`, `GET /public/company`), termasuk bank & alamat kantor: selesai.
+- Profil perusahaan (`GET/PUT /settings/company`, `POST/DELETE /settings/company/logo`, `POST/DELETE /settings/company/admin-signature`, `GET /public/company`), termasuk nama admin, tanda tangan admin, bank & alamat kantor (data admin tidak diekspos ke publik): selesai.
 - Booking (`GET/POST /bookings`, `GET/PUT/DELETE /bookings/{id}`), schedule lock, customer inline, marketing wajib, multi-bus, harga + DP per armada dengan total/DP dihitung, `passenger_count`, edit tanggal/bus/harga/DP/crew atomik, `booking_code`, sort list: selesai.
 - Kwitansi JSON (`GET /bookings/{id}/kwitansi`) dan SPJ JSON (`GET /schedules/{id}/spj`) dengan permission `bookings.view`: selesai.
-- Kwitansi PDF (`GET /bookings/{id}/kwitansi/pdf`) dan SPJ PDF (`GET /schedules/{id}/spj/pdf`) memakai data builder yang sama dengan JSON, template Blade A4, logo base64 (kwitansi memuat kolom Harga/DP/Pelunasan): selesai.
+- Kwitansi PDF (`GET /bookings/{id}/kwitansi/pdf`) dan SPJ PDF (`GET /schedules/{id}/spj/pdf`) memakai data builder yang sama dengan JSON, template Blade A4, logo base64, blok tanda tangan admin (label "Admin", PNG transparan maks. 18mm, nama admin di bawah garis), dan `received_by_name` dari admin: selesai.
 - Settle/pelunasan booking (`POST /bookings/{id}/settle`, permission `bookings.update`) mencatat `settlement_amount` tanpa menimpa `dp_amount`, idempoten, schedule/status tetap; `paid_amount`/`remaining_amount`/`payment_status` dihitung dari DP + pelunasan: selesai.
 - Bulk settle (`POST /bookings/bulk-settle`, maks. 100, atomik): selesai.
 - Analytics overview (`GET /analytics/overview`, permission `analytics.view`) KPI/trend/breakdown booking, revenue dari `paid_amount` confirmed, utilisasi kendaraan active: selesai.
@@ -633,9 +638,9 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Dependensi PDF: `barryvdh/laravel-dompdf:^3.1`; image Docker & CI memasang ekstensi `gd`.
 - Tagline perusahaan (`company_settings.tagline`) di admin & publik: selesai.
 - Master fasilitas (`GET/POST /facilities`, `GET/PUT/DELETE /facilities/{id}`) + `facility_ids` per booking (`booking_facilities`): selesai.
-- Migrasi baru: `booking_vehicles.price`, `booking_vehicles.dp_amount`, `booking_vehicles.settlement_amount`, `bookings.settlement_amount`, `bookings.booking_code` (unik), `company_settings.tagline`.
+- Migrasi baru: `booking_vehicles.price`, `booking_vehicles.dp_amount`, `booking_vehicles.settlement_amount`, `bookings.settlement_amount`, `bookings.booking_code` (unik), `company_settings.tagline`, `company_settings.admin_name`, `company_settings.admin_signature_path`.
 - Seeder role + superadmin (password production wajib diisi): selesai.
-- Test: `php artisan test` → 173 passed.
+- Test: `php artisan test` → 180 passed.
 - Full reset production 8 Des 2026 dan reset ulang 9 Des 2026: akun `admin@mitratrans.com` (superadmin) + `crew@mitratrans.com` (crew); kendaraan, tipe kendaraan, crew, jadwal, booking, lampiran/file dihapus; role/permission, company settings, public-schedule settings, dan 4 master fasilitas dipertahankan. Backup terbaru `db-20261209-095359.dump`; restore check OK.
 - Deviasi/penyesuaian saat implementasi:
   - Admin diberi `roles.view` agar bisa memilih role saat membuat user; CRUD role tetap hanya superadmin.

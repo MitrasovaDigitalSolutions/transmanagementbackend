@@ -212,7 +212,9 @@ class ScheduleController extends Controller
         }
 
         $data = $this->spjData($schedule);
-        $data['logo_data_uri'] = CompanySetting::current()->logoDataUri();
+        $setting = CompanySetting::current();
+        $data['logo_data_uri'] = $setting->logoDataUri();
+        $data['admin_signature_data_uri'] = $setting->adminSignatureDataUri();
 
         $reference = $schedule->booking->booking_code ?: (string) $schedule->booking->id;
         $filename = 'spj-'.preg_replace('/[^A-Za-z0-9._-]+/', '-', $reference.'-'.$schedule->vehicle->code).'.pdf';
@@ -344,6 +346,10 @@ class ScheduleController extends Controller
                 'id' => $booking->marketing->id,
                 'name' => $booking->marketing->name,
             ] : null,
+            'admin' => [
+                'name' => $company->admin_name,
+                'signature_url' => $company->admin_signature_url,
+            ],
             'vehicle' => [
                 'id' => $schedule->vehicle->id,
                 'code' => $schedule->vehicle->code,
@@ -364,7 +370,7 @@ class ScheduleController extends Controller
                     'name' => $facility->name,
                 ])->values(),
             'notes' => $schedule->notes,
-            'received_by_name' => $booking->marketing?->name,
+            'received_by_name' => $company->admin_name ?: null,
             'generated_at' => now()->toIso8601String(),
         ];
     }

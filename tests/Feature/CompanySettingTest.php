@@ -137,6 +137,111 @@ class CompanySettingTest extends TestCase
             ->assertJsonPath('data.phone', null);
     }
 
+    public function test_admin_name_defaults_to_null_and_can_be_updated(): void
+    {
+        $this->actingAsAdmin();
+
+        $this->getJson('/api/v1/settings/company')
+            ->assertOk()
+            ->assertJsonPath('data.admin_name', null)
+            ->assertJsonPath('data.admin_signature_url', null);
+
+        $this->putJson('/api/v1/settings/company', ['admin_name' => 'Admin Utama'])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.admin_name', 'Admin Utama');
+
+        $this->getJson('/api/v1/settings/company')
+            ->assertOk()
+            ->assertJsonPath('data.admin_name', 'Admin Utama');
+    }
+
+    public function test_admin_name_longer_than_100_characters_is_rejected(): void
+    {
+        $this->actingAsAdmin();
+
+        $this->putJson('/api/v1/settings/company', ['admin_name' => str_repeat('a', 101)])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('admin_name');
+    }
+
+    public function test_public_endpoint_does_not_expose_admin_fields(): void
+    {
+        $this->actingAsAdmin();
+
+        $this->putJson('/api/v1/settings/company', ['admin_name' => 'Admin Utama'])->assertOk();
+        $this->uploadSignature(UploadedFile::fake()->image('ttd.png'))->assertOk();
+
+        $this->getJson('/api/v1/public/company')
+            ->assertOk()
+            ->assertJsonMissingPath('data.admin_name')
+            ->assertJsonMissingPath('data.admin_signature_url')
+            ->assertJsonMissingPath('data.admin_signature_path');
+    }
+
+    public function test_admin_can_upload_admin_signature(): void
+    {
+        $this->actingAsAdmin();
+
+        $response = $this->uploadSignature(UploadedFile::fake()->image('ttd.png'))
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('message', 'Tanda tangan admin berhasil diunggah.')
+            ->assertJsonMissingPath('data.admin_signature_path');
+
+        $path = CompanySetting::current()->admin_signature_path;
+
+        $this->assertNotNull($path);
+        $this->assertStringStartsWith('company/signatures/', $path);
+        Storage::disk('public')->assertExists($path);
+        $this->assertNotNull($response->json('data.admin_signature_url'));
+        $this->assertStringNotContainsString($path, $response->getContent());
+    }
+
+    public function test_replacing_admin_signature_deletes_old_file(): void
+    {
+        $this->actingAsAdmin();
+
+        $this->uploadSignature(UploadedFile::fake()->image('lama.png'))->assertOk();
+        $oldPath = CompanySetting::current()->admin_signature_path;
+
+        $this->uploadSignature(UploadedFile::fake()->image('baru.png'))->assertOk();
+        $newPath = CompanySetting::current()->admin_signature_path;
+
+        $this->assertNotSame($oldPath, $newPath);
+        Storage::disk('public')->assertMissing($oldPath);
+        Storage::disk('public')->assertExists($newPath);
+    }
+
+    public function test_admin_can_delete_admin_signature(): void
+    {
+        $this->actingAsAdmin();
+
+        $this->uploadSignature(UploadedFile::fake()->image('ttd.png'))->assertOk();
+        $path = CompanySetting::current()->admin_signature_path;
+
+        $this->deleteJson('/api/v1/settings/company/admin-signature')
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.admin_signature_url', null);
+
+        Storage::disk('public')->assertMissing($path);
+        $this->assertNull(CompanySetting::current()->admin_signature_path);
+    }
+
+    public function test_non_png_admin_signature_is_rejected(): void
+    {
+        $this->actingAsAdmin();
+
+        $this->uploadSignature(UploadedFile::fake()->image('ttd.jpg'))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('signature');
+
+        $this->post('/api/v1/settings/company/admin-signature', [], ['Accept' => 'application/json'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('signature');
+    }
+
     public function test_admin_can_update_tagline_and_public_endpoint_reflects_it(): void
     {
         $this->actingAsAdmin();
@@ -224,6 +329,8 @@ class CompanySettingTest extends TestCase
         $this->putJson('/api/v1/settings/company', ['name' => 'PT Mitra Trans'])->assertForbidden();
         $this->upload(UploadedFile::fake()->image('logo.png'))->assertForbidden();
         $this->deleteJson('/api/v1/settings/company/logo')->assertForbidden();
+        $this->uploadSignature(UploadedFile::fake()->image('ttd.png'))->assertForbidden();
+        $this->deleteJson('/api/v1/settings/company/admin-signature')->assertForbidden();
     }
 
     public function test_guest_gets_unauthorized_on_admin_company_endpoints(): void
@@ -232,11 +339,18 @@ class CompanySettingTest extends TestCase
         $this->putJson('/api/v1/settings/company', ['name' => 'PT Mitra Trans'])->assertUnauthorized();
         $this->upload(UploadedFile::fake()->image('logo.png'))->assertUnauthorized();
         $this->deleteJson('/api/v1/settings/company/logo')->assertUnauthorized();
+        $this->uploadSignature(UploadedFile::fake()->image('ttd.png'))->assertUnauthorized();
+        $this->deleteJson('/api/v1/settings/company/admin-signature')->assertUnauthorized();
     }
 
     private function upload(UploadedFile $file)
     {
         return $this->post('/api/v1/settings/company/logo', ['logo' => $file], ['Accept' => 'application/json']);
+    }
+
+    private function uploadSignature(UploadedFile $file)
+    {
+        return $this->post('/api/v1/settings/company/admin-signature', ['signature' => $file], ['Accept' => 'application/json']);
     }
 
     private function actingAsAdmin(): void

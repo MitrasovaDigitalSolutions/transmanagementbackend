@@ -2534,6 +2534,21 @@
                                                         "bank_account_name"
                                                     ]
                                                 },
+                                                "admin": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "name": {
+                                                            "type": "string"
+                                                        },
+                                                        "signature_url": {
+                                                            "type": "null"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "name",
+                                                        "signature_url"
+                                                    ]
+                                                },
                                                 "booking_code": {
                                                     "type": [
                                                         "string",
@@ -2686,7 +2701,10 @@
                                                     ]
                                                 },
                                                 "received_by_name": {
-                                                    "type": "string"
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "generated_at": {
                                                     "type": "string"
@@ -2694,6 +2712,7 @@
                                             },
                                             "required": [
                                                 "company",
+                                                "admin",
                                                 "booking_code",
                                                 "customer_name",
                                                 "customer_phone",
@@ -3722,6 +3741,12 @@
                                                         "string",
                                                         "null"
                                                     ]
+                                                },
+                                                "admin_name": {
+                                                    "type": "string"
+                                                },
+                                                "admin_signature_url": {
+                                                    "type": "null"
                                                 }
                                             },
                                             "required": [
@@ -3732,7 +3757,9 @@
                                                 "bank_name",
                                                 "bank_account_number",
                                                 "bank_account_name",
-                                                "office_address"
+                                                "office_address",
+                                                "admin_name",
+                                                "admin_signature_url"
                                             ]
                                         }
                                     },
@@ -3777,6 +3804,13 @@
                                             "null"
                                         ],
                                         "maxLength": 30
+                                    },
+                                    "admin_name": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "maxLength": 100
                                     },
                                     "bank_name": {
                                         "type": [
@@ -3872,6 +3906,12 @@
                                                         "string",
                                                         "null"
                                                     ]
+                                                },
+                                                "admin_name": {
+                                                    "type": "string"
+                                                },
+                                                "admin_signature_url": {
+                                                    "type": "null"
                                                 }
                                             },
                                             "required": [
@@ -3882,7 +3922,9 @@
                                                 "bank_name",
                                                 "bank_account_number",
                                                 "bank_account_name",
-                                                "office_address"
+                                                "office_address",
+                                                "admin_name",
+                                                "admin_signature_url"
                                             ]
                                         }
                                     },
@@ -3993,6 +4035,12 @@
                                                         "string",
                                                         "null"
                                                     ]
+                                                },
+                                                "admin_name": {
+                                                    "type": "string"
+                                                },
+                                                "admin_signature_url": {
+                                                    "type": "null"
                                                 }
                                             },
                                             "required": [
@@ -4003,7 +4051,9 @@
                                                 "bank_name",
                                                 "bank_account_number",
                                                 "bank_account_name",
-                                                "office_address"
+                                                "office_address",
+                                                "admin_name",
+                                                "admin_signature_url"
                                             ]
                                         }
                                     },
@@ -4091,6 +4141,12 @@
                                                         "string",
                                                         "null"
                                                     ]
+                                                },
+                                                "admin_name": {
+                                                    "type": "string"
+                                                },
+                                                "admin_signature_url": {
+                                                    "type": "null"
                                                 }
                                             },
                                             "required": [
@@ -4101,7 +4157,241 @@
                                                 "bank_name",
                                                 "bank_account_number",
                                                 "bank_account_name",
-                                                "office_address"
+                                                "office_address",
+                                                "admin_name",
+                                                "admin_signature_url"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/api/v1/settings/company/admin-signature": {
+            "post": {
+                "operationId": "companySetting.uploadAdminSignature",
+                "tags": [
+                    "CompanySetting"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "signature": {
+                                        "type": "string",
+                                        "format": "binary",
+                                        "contentMediaType": "application/octet-stream",
+                                        "description": "Maximum file size: 2048 kilobytes."
+                                    }
+                                },
+                                "required": [
+                                    "signature"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Tanda tangan admin berhasil diunggah."
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "name": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "tagline": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "phone": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "logo_url": {
+                                                    "type": "null"
+                                                },
+                                                "bank_name": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "bank_account_number": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "bank_account_name": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "office_address": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "admin_name": {
+                                                    "type": "string"
+                                                },
+                                                "admin_signature_url": {
+                                                    "type": "null"
+                                                }
+                                            },
+                                            "required": [
+                                                "name",
+                                                "tagline",
+                                                "phone",
+                                                "logo_url",
+                                                "bank_name",
+                                                "bank_account_number",
+                                                "bank_account_name",
+                                                "office_address",
+                                                "admin_name",
+                                                "admin_signature_url"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "companySetting.deleteAdminSignature",
+                "tags": [
+                    "CompanySetting"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "const": "Tanda tangan admin berhasil dihapus."
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "name": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "tagline": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "phone": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "logo_url": {
+                                                    "type": "null"
+                                                },
+                                                "bank_name": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "bank_account_number": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "bank_account_name": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "office_address": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "admin_name": {
+                                                    "type": "string"
+                                                },
+                                                "admin_signature_url": {
+                                                    "type": "null"
+                                                }
+                                            },
+                                            "required": [
+                                                "name",
+                                                "tagline",
+                                                "phone",
+                                                "logo_url",
+                                                "bank_name",
+                                                "bank_account_number",
+                                                "bank_account_name",
+                                                "office_address",
+                                                "admin_name",
+                                                "admin_signature_url"
                                             ]
                                         }
                                     },
@@ -7704,6 +7994,21 @@
                                                         "name"
                                                     ]
                                                 },
+                                                "admin": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "name": {
+                                                            "type": "string"
+                                                        },
+                                                        "signature_url": {
+                                                            "type": "null"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "name",
+                                                        "signature_url"
+                                                    ]
+                                                },
                                                 "vehicle": {
                                                     "type": "object",
                                                     "properties": {
@@ -7788,7 +8093,10 @@
                                                     ]
                                                 },
                                                 "received_by_name": {
-                                                    "type": "string"
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
                                                 },
                                                 "generated_at": {
                                                     "type": "string"
@@ -7809,6 +8117,7 @@
                                                 "customer_phone",
                                                 "customer_address",
                                                 "marketing",
+                                                "admin",
                                                 "vehicle",
                                                 "driver",
                                                 "kondektur",

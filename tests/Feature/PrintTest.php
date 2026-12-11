@@ -12,6 +12,7 @@ use App\Models\Vehicle;
 use App\Models\VehicleType;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -34,6 +35,7 @@ class PrintTest extends TestCase
         CompanySetting::current()->update([
             'name' => 'PT Mitra Trans',
             'tagline' => 'Perjalanan nyaman',
+            'admin_name' => 'Admin Utama',
             'office_address' => 'Jl. Contoh No. 1',
             'bank_name' => 'BCA',
             'bank_account_number' => '1234567890',
@@ -75,10 +77,13 @@ class PrintTest extends TestCase
             ->assertJsonPath('data.paid_amount', 1000000)
             ->assertJsonPath('data.remaining_amount', 4000000)
             ->assertJsonPath('data.payment_status', 'dp_paid')
-            ->assertJsonPath('data.received_by_name', $marketing->name)
+            ->assertJsonPath('data.received_by_name', 'Admin Utama')
+            ->assertJsonPath('data.admin.name', 'Admin Utama')
+            ->assertJsonPath('data.admin.signature_url', null)
             ->assertJsonStructure([
                 'data' => [
                     'company' => ['name', 'tagline', 'logo_url', 'office_address', 'bank_name', 'bank_account_number', 'bank_account_name'],
+                    'admin' => ['name', 'signature_url'],
                     'booking_code', 'customer_name', 'customer_phone', 'customer_email', 'customer_address',
                     'marketing', 'start_date', 'end_date', 'departure_time', 'destination', 'pickup_point',
                     'passenger_count', 'vehicles', 'facilities', 'total_price', 'dp_amount',
@@ -122,6 +127,7 @@ class PrintTest extends TestCase
         CompanySetting::current()->update([
             'name' => 'PT Mitra Trans',
             'tagline' => 'Perjalanan nyaman',
+            'admin_name' => 'Admin Utama',
         ]);
 
         $vehicle = $this->makeVehicle('B-01');
@@ -160,10 +166,13 @@ class PrintTest extends TestCase
             ->assertJsonPath('data.driver.id', $driver->id)
             ->assertJsonPath('data.kondektur.id', $kondektur->id)
             ->assertJsonPath('data.facilities.0.name', 'Bantal')
-            ->assertJsonPath('data.received_by_name', $marketing->name)
+            ->assertJsonPath('data.received_by_name', 'Admin Utama')
+            ->assertJsonPath('data.admin.name', 'Admin Utama')
+            ->assertJsonPath('data.admin.signature_url', null)
             ->assertJsonStructure([
                 'data' => [
                     'company' => ['name', 'tagline', 'logo_url', 'office_address', 'bank_name', 'bank_account_number', 'bank_account_name'],
+                    'admin' => ['name', 'signature_url'],
                     'spj_number', 'booking_code', 'schedule_date', 'start_date', 'end_date', 'departure_time',
                     'destination', 'pickup_point', 'passenger_count', 'customer_name', 'customer_phone',
                     'customer_address', 'marketing', 'vehicle', 'driver', 'kondektur', 'facilities',
@@ -217,6 +226,7 @@ class PrintTest extends TestCase
         imagedestroy($image);
         Storage::disk('public')->put('company/logo.png', $png);
         CompanySetting::current()->update(['logo_path' => 'company/logo.png']);
+        $this->uploadSignature(UploadedFile::fake()->image('ttd.png'))->assertOk();
 
         $vehicle = $this->makeVehicle('B-01');
         $second = $this->makeVehicle('B-02');
@@ -255,6 +265,9 @@ class PrintTest extends TestCase
     public function test_spj_pdf_downloads_pdf(): void
     {
         $this->actingAsAdmin();
+
+        Storage::fake('public');
+        $this->uploadSignature(UploadedFile::fake()->image('ttd.png'))->assertOk();
 
         $vehicle = $this->makeVehicle('B-01');
         $marketing = $this->makeCrew('Marketing 01');
@@ -356,5 +369,10 @@ class PrintTest extends TestCase
     private function makeCrew(string $name): Crew
     {
         return Crew::create(['name' => $name]);
+    }
+
+    private function uploadSignature(UploadedFile $file)
+    {
+        return $this->post('/api/v1/settings/company/admin-signature', ['signature' => $file], ['Accept' => 'application/json']);
     }
 }

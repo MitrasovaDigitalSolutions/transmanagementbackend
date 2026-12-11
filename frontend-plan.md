@@ -448,12 +448,14 @@ Aturan:
 
 ### 8.13 Profil Perusahaan (admin/superadmin)
 
-- Form profil perusahaan: `GET/PUT /settings/company`, body `{ name?, tagline?, phone?, bank_name?, bank_account_number?, bank_account_name?, office_address? }` (semua opsional; `name` jika dikirim wajib, maks. 150; `tagline` maks. 100; `phone` maks. 30; bank_name maks. 100; bank_account_number maks. 50; bank_account_name maks. 150; office_address text).
+- Form profil perusahaan: `GET/PUT /settings/company`, body `{ name?, tagline?, phone?, admin_name?, bank_name?, bank_account_number?, bank_account_name?, office_address? }` (semua opsional; `name` jika dikirim wajib, maks. 150; `tagline` maks. 100; `phone` maks. 30; `admin_name` maks. 100; bank_name maks. 100; bank_account_number maks. 50; bank_account_name maks. 150; office_address text).
 - Logo: `POST /settings/company/logo` multipart field `logo` (jpg/jpeg/png/webp, maks. 5 MB), hapus `DELETE /settings/company/logo`.
-- Response admin & publik: `{ name, tagline, phone, logo_url, bank_name, bank_account_number, bank_account_name, office_address }`, semua `string | null`. `logo_path` tidak pernah dikirim.
+- Tanda tangan admin: `POST /settings/company/admin-signature` multipart field `signature` (PNG transparan saja, maks. 2 MB), hapus `DELETE /settings/company/admin-signature`.
+- Response admin: `{ name, tagline, phone, admin_name, logo_url, admin_signature_url, bank_name, bank_account_number, bank_account_name, office_address }`, semua `string | null`. `logo_path`/`admin_signature_path` tidak pernah dikirim.
 - Field bank & alamat kantor ditampilkan sebagai info kontak bisnis di halaman profil perusahaan dan landing page.
-- Preview logo memakai `logo_url` (URL publik); fallback ke inisial/nama jika null.
-- Endpoint publik untuk landing page: `GET /public/company`, rate limit 60/menit, bentuk response sama.
+- Preview logo memakai `logo_url` (URL publik); fallback ke inisial/nama jika null. Preview tanda tangan memakai `admin_signature_url`; tampilkan tombol upload/hapus dan fallback kosong jika null.
+- `admin_name` dan tanda tangan admin dipakai di footer PDF kwitansi/SPJ (label "Diterima oleh," / "Admin"); bukan untuk landing page.
+- Endpoint publik untuk landing page: `GET /public/company`, rate limit 60/menit, hanya `name`, `tagline`, `phone`, `logo_url`, `bank_*`, `office_address` — tanpa `admin_name`/`admin_signature_url`.
 
 ### 8.14 Fasilitas (admin/superadmin)
 
@@ -671,13 +673,15 @@ Catatan: `path` internal attachment tidak perlu dipakai di UI; gunakan `url`.
 | GET | `/reports/marketing` | `analytics.view` | Laporan per marketing (booking, revenue, penumpang, customer unik, detail booking); filter `from,to,status,include_bookings,marketing_id` |
 | GET | `/public/schedules` | publik | Jadwal publik; filter `date` atau `from`+`to`, `per_page` |
 | GET | `/public/vehicles` | publik | Kendaraan aktif; urut `code`, tanpa pagination |
-| GET | `/public/company` | publik | Nama, tagline, logo, bank, alamat kantor untuk landing page |
+| GET | `/public/company` | publik | Nama, tagline, logo, bank, alamat kantor untuk landing page (tanpa data admin) |
 | GET | `/settings/public-schedule` | `schedules.update` | Toggle `show_crew` |
 | PUT | `/settings/public-schedule` | `schedules.update` | Set `show_crew` (boolean) |
-| GET | `/settings/company` | `settings.update` | Nama, tagline, `logo_url`, bank, alamat kantor |
-| PUT | `/settings/company` | `settings.update` | Ubah nama/tagline/bank/alamat (semua opsional) |
+| GET | `/settings/company` | `settings.update` | Nama, tagline, `admin_name`, `logo_url`, `admin_signature_url`, bank, alamat kantor |
+| PUT | `/settings/company` | `settings.update` | Ubah nama/tagline/admin/bank/alamat (semua opsional) |
 | POST | `/settings/company/logo` | `settings.update` | Upload logo (maks. 5 MB) |
 | DELETE | `/settings/company/logo` | `settings.update` | Hapus logo |
+| POST | `/settings/company/admin-signature` | `settings.update` | Upload tanda tangan admin (PNG, maks. 2 MB) |
+| DELETE | `/settings/company/admin-signature` | `settings.update` | Hapus tanda tangan admin |
 | GET | `/media` | `media.view` | Filter `q,category,attachable_type,per_page` |
 | PUT | `/media/{id}` | `media.update` | Edit label/expires_at |
 | POST | `/media/{id}/replace` | `media.update` | Ganti file |

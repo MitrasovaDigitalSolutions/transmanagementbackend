@@ -71,8 +71,8 @@ Base URL: `/api/v1`. Kirim header `Authorization: Bearer <token>` untuk endpoint
 | Jadwal publik | `GET /public/schedules` (publik, throttle 60/menit) |
 | Kendaraan publik | `GET /public/vehicles` (publik, throttle 60/menit) |
 | Pengaturan | `GET/PUT /settings/public-schedule` (tampilkan/sembunyikan crew di jadwal publik) |
-| Profil perusahaan | `GET/PUT /settings/company`, `POST/DELETE /settings/company/logo` (nama, tagline, telepon, logo, bank, alamat kantor) |
-| Profil perusahaan publik | `GET /public/company` (publik, throttle 60/menit; nama, tagline, telepon, logo, bank, alamat kantor) |
+| Profil perusahaan | `GET/PUT /settings/company`, `POST/DELETE /settings/company/logo`, `POST/DELETE /settings/company/admin-signature` (nama, tagline, telepon, admin, logo, tanda tangan admin, bank, alamat kantor) |
+| Profil perusahaan publik | `GET /public/company` (publik, throttle 60/menit; nama, tagline, telepon, logo, bank, alamat kantor; tanpa data admin) |
 | User | `GET/POST /users`, `GET/PUT/DELETE /users/{id}` |
 | Role | `GET/POST /roles`, `GET/PUT/DELETE /roles/{id}`, `GET /permissions` |
 | Media | `GET /media`, `PUT /media/{id}`, `POST /media/{id}/replace`, `DELETE /media/{id}` |
@@ -144,9 +144,9 @@ Hanya superadmin yang bisa memberi role `superadmin` atau mengubah/menghapus aku
 - Fasilitas dipilih per booking (bukan per bus) lewat `facility_ids` opsional di `POST`/`PUT`; hanya fasilitas `is_active` yang diterima. Response booking memuat `facilities: [{ id, name }]`. `PUT` tanpa `facility_ids` tidak mengubah fasilitas yang sudah ada.
 - Customer, harga, DP, pelunasan, dan marketing tidak pernah dikirim ke endpoint publik.
 - `GET /bookings` mendukung `sort=start_date|created_at` (default `start_date`) dan `direction=asc|desc` (default `desc`).
-- `GET /bookings/{id}/kwitansi` (permission `bookings.view`) mengembalikan JSON kwitansi: profil perusahaan (termasuk tagline), `booking_code`, customer, marketing, tanggal, daftar bus + harga/DP/pelunasan per bus, fasilitas, total/DP/pelunasan/`paid_amount`/sisa/status bayar, `received_by_name`, dan `generated_at`. Tidak mengubah lock schedule.
-- `GET /schedules/{id}/spj` (permission `bookings.view`) mengembalikan JSON SPJ per bus/tanggal: profil perusahaan, `spj_number` (`booking_code-vehicle_code`), data booking/customer/marketing, kendaraan, driver/kondektur, fasilitas, catatan, `received_by_name`, dan `generated_at`. Jadwal manual tanpa `booking_id` dibalas 422. Crew tidak punya `bookings.view` sehingga tidak bisa mengakses SPJ.
-- `GET /bookings/{id}/kwitansi/pdf` dan `GET /schedules/{id}/spj/pdf` (permission `bookings.view`) mengembalikan file `application/pdf` dengan nama `kwitansi-{booking_code}.pdf` dan `spj-{booking_code}-{vehicle_code}.pdf`. Keduanya memakai data builder yang sama dengan JSON; logo perusahaan dikirim sebagai base64 agar tampil di PDF. Jadwal manual tanpa booking tetap 422.
+- `GET /bookings/{id}/kwitansi` (permission `bookings.view`) mengembalikan JSON kwitansi: profil perusahaan (termasuk tagline), objek `admin { name, signature_url }`, `booking_code`, customer, marketing, tanggal, daftar bus + harga/DP/pelunasan per bus, fasilitas, total/DP/pelunasan/`paid_amount`/sisa/status bayar, `received_by_name` (nama admin, fallback `null`), dan `generated_at`. Tidak mengubah lock schedule.
+- `GET /schedules/{id}/spj` (permission `bookings.view`) mengembalikan JSON SPJ per bus/tanggal: profil perusahaan, objek `admin { name, signature_url }`, `spj_number` (`booking_code-vehicle_code`), data booking/customer/marketing, kendaraan, driver/kondektur, fasilitas, catatan, `received_by_name` (nama admin, fallback `null`), dan `generated_at`. Jadwal manual tanpa `booking_id` dibalas 422. Crew tidak punya `bookings.view` sehingga tidak bisa mengakses SPJ.
+- `GET /bookings/{id}/kwitansi/pdf` dan `GET /schedules/{id}/spj/pdf` (permission `bookings.view`) mengembalikan file `application/pdf` dengan nama `kwitansi-{booking_code}.pdf` dan `spj-{booking_code}-{vehicle_code}.pdf`. Keduanya memakai data builder yang sama dengan JSON; logo perusahaan dan tanda tangan admin dikirim sebagai base64 agar tampil di PDF. Blok tanda tangan memakai label "Diterima oleh," / "Admin" dengan nama admin di bawah garis. Jadwal manual tanpa booking tetap 422.
 - PDF dibuat dengan `barryvdh/laravel-dompdf` (`^3.1`). Runtime butuh ekstensi PHP `gd` (render logo), `dom`, dan `mbstring`; image production sudah memasang `gd` beserta `libpng`, `libjpeg`, dan `libfreetype`.
 - Kontrak frontend: [frontend-booking-plan.md](frontend-booking-plan.md).
 
@@ -197,6 +197,7 @@ Definisi angka:
 - Thumbnail kendaraan (cover tunggal): disk `public`, maks. 5 MB (jpg/jpeg/png/webp). Upload baru mengganti cover lama.
 - Foto kendaraan (`category=photo`): disk `public`, maks. 5 MB (jpg/jpeg/png/webp), jumlah bebas; upload baru tidak menghapus foto lama.
 - Logo perusahaan: disk `public`, maks. 5 MB (jpg/jpeg/png/webp), diakses lewat `logo_url`.
+- Tanda tangan admin: PNG transparan, disk `public`, maks. 2 MB, disimpan di `company/signatures`, diakses lewat `admin_signature_url`; tidak pernah dikirim di `GET /public/company`.
 - Dokumen kendaraan/crew: disk `private`, maks. 10 MB (jpg/jpeg/png/webp/pdf), diakses via signed URL 30 menit.
 - Gallery membaca tabel `attachments`; file liar di disk tidak ditampilkan.
 

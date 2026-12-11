@@ -38,7 +38,8 @@
         .signature { margin-top: 3mm; width: 100%; }
         .signature td { vertical-align: top; }
         .signature .box { width: 60mm; text-align: center; }
-        .signature .space { height: 10mm; }
+        .signature .space { height: 18mm; }
+        .signature .sig-img { max-height: 18mm; max-width: 50mm; }
         .signature .name { font-weight: bold; border-top: 1px solid #111827; padding-top: 1.5mm; }
         .doc-footer { margin-top: 8mm; padding-top: 2mm; border-top: 1px solid #d1d5db; text-align: center; font-size: 8px; color: #6b7280; }
     </style>
@@ -154,8 +155,12 @@
             <td></td>
             <td class="box">
                 <div>Diterima oleh,</div>
-                <div>Marketing</div>
-                <div class="space"></div>
+                <div>Admin</div>
+                <div class="space">
+                    @if (! empty($admin_signature_data_uri))
+                        <img src="{{ $admin_signature_data_uri }}" class="sig-img" alt="Tanda tangan admin">
+                    @endif
+                </div>
                 <div class="name">{{ $received_by_name ?: '-' }}</div>
             </td>
         </tr>

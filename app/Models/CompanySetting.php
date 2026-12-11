@@ -11,7 +11,9 @@ class CompanySetting extends Model
         'name',
         'tagline',
         'phone',
+        'admin_name',
         'logo_path',
+        'admin_signature_path',
         'bank_name',
         'bank_account_number',
         'bank_account_name',
@@ -20,10 +22,12 @@ class CompanySetting extends Model
 
     protected $hidden = [
         'logo_path',
+        'admin_signature_path',
     ];
 
     protected $appends = [
         'logo_url',
+        'admin_signature_url',
     ];
 
     public static function current(): self
@@ -33,21 +37,41 @@ class CompanySetting extends Model
 
     public function getLogoUrlAttribute(): ?string
     {
-        if (! $this->logo_path) {
-            return null;
-        }
+        return $this->fileUrl($this->logo_path);
+    }
 
-        return Storage::disk('public')->url($this->logo_path);
+    public function getAdminSignatureUrlAttribute(): ?string
+    {
+        return $this->fileUrl($this->admin_signature_path);
     }
 
     public function logoDataUri(): ?string
     {
-        if (! $this->logo_path || ! Storage::disk('public')->exists($this->logo_path)) {
+        return $this->fileDataUri($this->logo_path);
+    }
+
+    public function adminSignatureDataUri(): ?string
+    {
+        return $this->fileDataUri($this->admin_signature_path);
+    }
+
+    private function fileUrl(?string $path): ?string
+    {
+        if (! $path) {
             return null;
         }
 
-        $mime = Storage::disk('public')->mimeType($this->logo_path) ?: 'image/png';
+        return Storage::disk('public')->url($path);
+    }
 
-        return 'data:'.$mime.';base64,'.base64_encode(Storage::disk('public')->get($this->logo_path));
+    private function fileDataUri(?string $path): ?string
+    {
+        if (! $path || ! Storage::disk('public')->exists($path)) {
+            return null;
+        }
+
+        $mime = Storage::disk('public')->mimeType($path) ?: 'image/png';
+
+        return 'data:'.$mime.';base64,'.base64_encode(Storage::disk('public')->get($path));
     }
 }

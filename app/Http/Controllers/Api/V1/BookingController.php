@@ -235,7 +235,9 @@ class BookingController extends Controller
     public function kwitansiPdf(Booking $booking)
     {
         $data = $this->kwitansiData($booking);
-        $data['logo_data_uri'] = CompanySetting::current()->logoDataUri();
+        $setting = CompanySetting::current();
+        $data['logo_data_uri'] = $setting->logoDataUri();
+        $data['admin_signature_data_uri'] = $setting->adminSignatureDataUri();
 
         $filename = 'kwitansi-'.preg_replace('/[^A-Za-z0-9._-]+/', '-', $booking->booking_code ?: (string) $booking->id).'.pdf';
 
@@ -646,6 +648,10 @@ class BookingController extends Controller
                 'bank_account_number' => $company->bank_account_number,
                 'bank_account_name' => $company->bank_account_name,
             ],
+            'admin' => [
+                'name' => $company->admin_name,
+                'signature_url' => $company->admin_signature_url,
+            ],
             'booking_code' => $booking->booking_code,
             'customer_name' => $booking->customer_name,
             'customer_phone' => $booking->customer_phone,
@@ -681,7 +687,7 @@ class BookingController extends Controller
             'paid_amount' => $booking->paid_amount,
             'remaining_amount' => $booking->remaining_amount,
             'payment_status' => $booking->payment_status,
-            'received_by_name' => $booking->marketing?->name,
+            'received_by_name' => $company->admin_name ?: null,
             'generated_at' => now()->toIso8601String(),
         ];
     }

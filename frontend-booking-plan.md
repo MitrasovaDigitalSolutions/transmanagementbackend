@@ -346,6 +346,7 @@ Versi PDF: `GET /bookings/{id}/kwitansi/pdf` dan `GET /schedules/{id}/spj/pdf`. 
   "success": true,
   "data": {
     "company": { "name": "...", "tagline": "...", "phone": "...", "logo_url": "...", "office_address": "...", "bank_name": "...", "bank_account_number": "...", "bank_account_name": "..." },
+    "admin": { "name": "Admin Utama", "signature_url": "..." },
     "booking_code": "BK-20261210-0001",
     "customer_name": "Rina", "customer_phone": "0812...", "customer_email": "...", "customer_address": "...",
     "marketing": { "id": 2, "name": "Marketing 01" },
@@ -354,7 +355,7 @@ Versi PDF: `GET /bookings/{id}/kwitansi/pdf` dan `GET /schedules/{id}/spj/pdf`. 
     "vehicles": [ { "id": 1, "code": "B-01", "name": "Bus B-01", "plate_number": "B 01 XY", "price": 5000000, "dp_amount": 1000000, "settlement_amount": 0 } ],
     "facilities": [ { "id": 1, "name": "Bantal" } ],
     "total_price": 5000000, "dp_amount": 1000000, "settlement_amount": 0, "paid_amount": 1000000, "remaining_amount": 4000000, "payment_status": "dp_paid",
-    "received_by_name": "Marketing 01",
+    "received_by_name": "Admin Utama",
     "generated_at": "2026-12-09T10:00:00+07:00"
   }
 }
@@ -367,6 +368,7 @@ Versi PDF: `GET /bookings/{id}/kwitansi/pdf` dan `GET /schedules/{id}/spj/pdf`. 
   "success": true,
   "data": {
     "company": { "name": "...", "tagline": "...", "phone": "...", "logo_url": "...", "office_address": "...", "bank_name": "...", "bank_account_number": "...", "bank_account_name": "..." },
+    "admin": { "name": "Admin Utama", "signature_url": "..." },
     "spj_number": "BK-20261210-0001-B-01",
     "booking_code": "BK-20261210-0001",
     "schedule_date": "2026-12-10",
@@ -379,7 +381,7 @@ Versi PDF: `GET /bookings/{id}/kwitansi/pdf` dan `GET /schedules/{id}/spj/pdf`. 
     "kondektur": { "id": 4, "name": "Siti" },
     "facilities": [ { "id": 1, "name": "Bantal" } ],
     "notes": "Trip keluarga",
-    "received_by_name": "Marketing 01",
+    "received_by_name": "Admin Utama",
     "generated_at": "2026-12-09T10:00:00+07:00"
   }
 }

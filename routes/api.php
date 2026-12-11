@@ -145,6 +145,8 @@ Route::prefix('v1')->group(function () {
             Route::put('company', [CompanySettingController::class, 'update'])->middleware('permission:settings.update');
             Route::post('company/logo', [CompanySettingController::class, 'uploadLogo'])->middleware('permission:settings.update');
             Route::delete('company/logo', [CompanySettingController::class, 'deleteLogo'])->middleware('permission:settings.update');
+            Route::post('company/admin-signature', [CompanySettingController::class, 'uploadAdminSignature'])->middleware('permission:settings.update');
+            Route::delete('company/admin-signature', [CompanySettingController::class, 'deleteAdminSignature'])->middleware('permission:settings.update');
         });
     });
 
