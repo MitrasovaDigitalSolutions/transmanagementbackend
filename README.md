@@ -77,6 +77,7 @@ Base URL: `/api/v1`. Kirim header `Authorization: Bearer <token>` untuk endpoint
 | Role | `GET/POST /roles`, `GET/PUT/DELETE /roles/{id}`, `GET /permissions` |
 | Media | `GET /media`, `PUT /media/{id}`, `POST /media/{id}/replace`, `DELETE /media/{id}` |
 | Analitik | `GET /analytics/overview` (permission `analytics.view`) |
+| Laporan | `GET /reports/vehicles`, `GET /reports/marketing` (permission `analytics.view`) |
 | File dokumen | `GET /attachments/{id}/file` (signed URL, 30 menit) |
 
 Crew tidak punya tipe; role driver/kondektur/marketing ditentukan saat booking atau jadwal manual. SIM hanya data inventaris opsional; `has_sim` menandai kelengkapan SIM untuk informasi UI, bukan syarat penugasan.
@@ -163,6 +164,33 @@ Definisi revenue:
 - Status `paid`/`dp_paid`/`unpaid` memakai accessor `payment_status` booking.
 - Revenue per tipe kendaraan dialokasikan proporsional terhadap harga bus dalam booking (dibulatkan); revenue per kendaraan tidak dihitung. Utilisasi memakai semua hari kalender dan hanya kendaraan `active`.
 - Tanpa data: KPI nol dan array kosong (trend tetap berisi bucket nol sesuai rentang), bukan error.
+
+## Laporan
+
+Dua endpoint JSON laporan (permission `analytics.view`, admin/superadmin; crew 403):
+
+- `GET /reports/vehicles` — laporan per kendaraan (utilisasi, hari bertugas driver/kondektur, nilai booking, detail booking per bus).
+- `GET /reports/marketing` — laporan per marketing (booking, revenue, penumpang, customer unik, detail booking).
+
+Query umum:
+
+- `from`, `to` tanggal inklusif; default awal/akhir bulan berjalan Asia/Jakarta; `to` wajib >= `from` (422).
+- `status` opsional `confirmed|cancelled` — memfilter status booking pada baris/detail; total mengikuti filter.
+- `include_bookings` boolean default `true`; `false` menghilangkan `bookings_detail` di setiap baris.
+- Basis tanggal tetap `start_date` booking (tanggal trip); response `period.date_basis = "start_date"`.
+- Filter kendaraan: `vehicle_id`, `vehicle_type_id` (harus ada). Filter marketing: `marketing_id` (harus ada).
+
+Definisi angka:
+
+- **Gross booking value** = jumlah `booking_vehicles.price` booking **confirmed** (laporan kendaraan) / `bookings.total_price` booking confirmed (laporan marketing).
+- **DP** = jumlah `booking_vehicles.dp_amount` / `bookings.dp_amount` confirmed; **settlement** = jumlah `settlement_amount` confirmed; **paid** = DP + settlement.
+- **Outstanding** = `max(gross - paid, 0)` per baris. Booking `cancelled` tidak pernah masuk gross/DP/settlement/paid/outstanding.
+- Laporan kendaraan: `booked_days` = tanggal unik schedule `booked` dalam periode; `utilization_pct` = `booked_days / jumlah hari kalender periode x 100` (2 desimal, semua hari). `driver_days`/`kondektur_days` = tanggal unik schedule booking confirmed dengan `driver_id`/`kondektur_id` terisi.
+- Laporan kendaraan menampilkan semua kendaraan `active` urut `code` (kecuali filter `vehicle_id`); kendaraan tanpa booking tetap muncul dengan angka nol. **Tidak ada jumlah penumpang per kendaraan.**
+- Laporan marketing hanya menampilkan marketing yang punya booking pada periode (urut nama). `average_booking_value` = gross / jumlah booking confirmed (0 jika kosong); `passengers` = jumlah `passenger_count` confirmed; `unique_customers` = nomor telepon customer unik confirmed (di-trim; null/`''`/`-` diabaikan).
+- Total tidak menjumlahkan `rows[].bookings` (booking multi-bus bisa dihitung lebih dari sekali per baris); total booking dihitung distinct di level booking, nominal uang dijumlahkan dari nilai per bus sehingga tidak dobel.
+- Tanpa data: `success: true`, `rows: []` (laporan marketing) atau baris kendaraan bernilai nol, dan total nol.
+- Kontrak JSON detail untuk frontend: [frontend-plan.md](frontend-plan.md) dan [frontend-booking-plan.md](frontend-booking-plan.md).
 
 ## Media
 

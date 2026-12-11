@@ -5778,6 +5778,775 @@
                 "security": []
             }
         },
+        "/api/v1/reports/vehicles": {
+            "get": {
+                "operationId": "report.vehicles",
+                "tags": [
+                    "Report"
+                ],
+                "parameters": [
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date-time"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date-time"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "confirmed",
+                                "cancelled",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "include_bookings",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "1",
+                                "",
+                                "1",
+                                "0",
+                                "1",
+                                "0",
+                                "true",
+                                "false",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "vehicle_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "vehicle_type_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "period": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "from": {
+                                                            "type": "string"
+                                                        },
+                                                        "to": {
+                                                            "type": "string"
+                                                        },
+                                                        "date_basis": {
+                                                            "type": "string",
+                                                            "const": "start_date"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "from",
+                                                        "to",
+                                                        "date_basis"
+                                                    ]
+                                                },
+                                                "totals": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "vehicles": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "bookings": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "cancelled": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "gross_booking_value": {
+                                                            "type": "integer"
+                                                        },
+                                                        "dp_amount": {
+                                                            "type": "integer"
+                                                        },
+                                                        "settlement_amount": {
+                                                            "type": "integer"
+                                                        },
+                                                        "paid_amount": {
+                                                            "type": "integer"
+                                                        },
+                                                        "outstanding": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "vehicles",
+                                                        "bookings",
+                                                        "cancelled",
+                                                        "gross_booking_value",
+                                                        "dp_amount",
+                                                        "settlement_amount",
+                                                        "paid_amount",
+                                                        "outstanding"
+                                                    ]
+                                                },
+                                                "rows": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "vehicle": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "code": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "name": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "plate_number": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "vehicle_type": {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "id": {
+                                                                                "type": "integer"
+                                                                            },
+                                                                            "name": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "id",
+                                                                            "name"
+                                                                        ]
+                                                                    },
+                                                                    "seat_capacity": {
+                                                                        "type": "integer"
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "id",
+                                                                    "code",
+                                                                    "name",
+                                                                    "plate_number",
+                                                                    "vehicle_type",
+                                                                    "seat_capacity"
+                                                                ]
+                                                            },
+                                                            "bookings": {
+                                                                "type": "integer",
+                                                                "minimum": 0
+                                                            },
+                                                            "cancelled": {
+                                                                "type": "integer",
+                                                                "minimum": 0
+                                                            },
+                                                            "booked_days": {
+                                                                "type": "integer"
+                                                            },
+                                                            "utilization_pct": {
+                                                                "type": "number"
+                                                            },
+                                                            "gross_booking_value": {
+                                                                "type": "integer"
+                                                            },
+                                                            "dp_amount": {
+                                                                "type": "integer"
+                                                            },
+                                                            "settlement_amount": {
+                                                                "type": "integer"
+                                                            },
+                                                            "paid_amount": {
+                                                                "type": "integer"
+                                                            },
+                                                            "outstanding": [],
+                                                            "driver_days": {
+                                                                "type": "integer"
+                                                            },
+                                                            "kondektur_days": {
+                                                                "type": "integer"
+                                                            },
+                                                            "bookings_detail": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "id": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "booking_code": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "customer_name": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "customer_phone": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "marketing": {
+                                                                            "type": "object",
+                                                                            "properties": {
+                                                                                "id": {
+                                                                                    "type": "integer"
+                                                                                },
+                                                                                "name": {
+                                                                                    "type": "string"
+                                                                                }
+                                                                            },
+                                                                            "required": [
+                                                                                "id",
+                                                                                "name"
+                                                                            ]
+                                                                        },
+                                                                        "start_date": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "end_date": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "destination": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "pickup_point": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "status": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "price": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "dp_amount": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "settlement_amount": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "paid_amount": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "remaining_amount": [],
+                                                                        "schedule_dates": {
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "id",
+                                                                        "booking_code",
+                                                                        "customer_name",
+                                                                        "customer_phone",
+                                                                        "marketing",
+                                                                        "start_date",
+                                                                        "end_date",
+                                                                        "destination",
+                                                                        "pickup_point",
+                                                                        "status",
+                                                                        "price",
+                                                                        "dp_amount",
+                                                                        "settlement_amount",
+                                                                        "paid_amount",
+                                                                        "remaining_amount",
+                                                                        "schedule_dates"
+                                                                    ]
+                                                                }
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "vehicle",
+                                                            "bookings",
+                                                            "cancelled",
+                                                            "booked_days",
+                                                            "utilization_pct",
+                                                            "gross_booking_value",
+                                                            "dp_amount",
+                                                            "settlement_amount",
+                                                            "paid_amount",
+                                                            "outstanding",
+                                                            "driver_days",
+                                                            "kondektur_days",
+                                                            "bookings_detail"
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "period",
+                                                "totals",
+                                                "rows"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/api/v1/reports/marketing": {
+            "get": {
+                "operationId": "report.marketing",
+                "tags": [
+                    "Report"
+                ],
+                "parameters": [
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date-time"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "format": "date-time"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "confirmed",
+                                "cancelled",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "include_bookings",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "string",
+                                "null"
+                            ],
+                            "enum": [
+                                "1",
+                                "",
+                                "1",
+                                "0",
+                                "1",
+                                "0",
+                                "true",
+                                "false",
+                                null
+                            ]
+                        }
+                    },
+                    {
+                        "name": "marketing_id",
+                        "in": "query",
+                        "schema": {
+                            "type": [
+                                "integer",
+                                "null"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "success": {
+                                            "type": "boolean"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "period": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "from": {
+                                                            "type": "string"
+                                                        },
+                                                        "to": {
+                                                            "type": "string"
+                                                        },
+                                                        "date_basis": {
+                                                            "type": "string",
+                                                            "const": "start_date"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "from",
+                                                        "to",
+                                                        "date_basis"
+                                                    ]
+                                                },
+                                                "totals": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "bookings": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "cancelled": {
+                                                            "type": "integer",
+                                                            "minimum": 0
+                                                        },
+                                                        "gross_booking_value": {
+                                                            "type": "integer"
+                                                        },
+                                                        "dp_amount": {
+                                                            "type": "integer"
+                                                        },
+                                                        "settlement_amount": {
+                                                            "type": "integer"
+                                                        },
+                                                        "paid_amount": {
+                                                            "type": "integer"
+                                                        },
+                                                        "outstanding": {
+                                                            "type": "integer"
+                                                        },
+                                                        "passengers": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "bookings",
+                                                        "cancelled",
+                                                        "gross_booking_value",
+                                                        "dp_amount",
+                                                        "settlement_amount",
+                                                        "paid_amount",
+                                                        "outstanding",
+                                                        "passengers"
+                                                    ]
+                                                },
+                                                "rows": {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "marketing": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "id": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    },
+                                                                    "name": {
+                                                                        "type": [
+                                                                            "string",
+                                                                            "null"
+                                                                        ]
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "id",
+                                                                    "name"
+                                                                ]
+                                                            },
+                                                            "bookings": {
+                                                                "type": "integer",
+                                                                "minimum": 0
+                                                            },
+                                                            "cancelled": {
+                                                                "type": "integer",
+                                                                "minimum": 0
+                                                            },
+                                                            "gross_booking_value": {
+                                                                "type": "integer"
+                                                            },
+                                                            "dp_amount": {
+                                                                "type": "integer"
+                                                            },
+                                                            "settlement_amount": {
+                                                                "type": "integer"
+                                                            },
+                                                            "paid_amount": {
+                                                                "type": "integer"
+                                                            },
+                                                            "outstanding": {
+                                                                "type": "string"
+                                                            },
+                                                            "average_booking_value": {
+                                                                "type": "integer"
+                                                            },
+                                                            "passengers": {
+                                                                "type": "integer"
+                                                            },
+                                                            "unique_customers": {
+                                                                "type": "integer",
+                                                                "minimum": 0
+                                                            },
+                                                            "bookings_detail": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "id": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "booking_code": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "customer_name": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "customer_phone": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "start_date": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "end_date": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "destination": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "pickup_point": {
+                                                                            "type": [
+                                                                                "string",
+                                                                                "null"
+                                                                            ]
+                                                                        },
+                                                                        "status": {
+                                                                            "type": "string"
+                                                                        },
+                                                                        "total_price": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "dp_amount": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "settlement_amount": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "paid_amount": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "remaining_amount": [],
+                                                                        "passenger_count": {
+                                                                            "type": "integer"
+                                                                        },
+                                                                        "vehicles": {
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "id": {
+                                                                                        "type": "integer"
+                                                                                    },
+                                                                                    "code": {
+                                                                                        "type": "string"
+                                                                                    },
+                                                                                    "name": {
+                                                                                        "type": "string"
+                                                                                    },
+                                                                                    "plate_number": {
+                                                                                        "type": "string"
+                                                                                    },
+                                                                                    "price": {
+                                                                                        "type": "integer"
+                                                                                    },
+                                                                                    "dp_amount": {
+                                                                                        "type": "integer"
+                                                                                    },
+                                                                                    "settlement_amount": {
+                                                                                        "type": "integer"
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "id",
+                                                                                    "code",
+                                                                                    "name",
+                                                                                    "plate_number",
+                                                                                    "price",
+                                                                                    "dp_amount",
+                                                                                    "settlement_amount"
+                                                                                ]
+                                                                            }
+                                                                        },
+                                                                        "facilities": {
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "id": {
+                                                                                        "type": "integer"
+                                                                                    },
+                                                                                    "name": {
+                                                                                        "type": "string"
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "id",
+                                                                                    "name"
+                                                                                ]
+                                                                            }
+                                                                        }
+                                                                    },
+                                                                    "required": [
+                                                                        "id",
+                                                                        "booking_code",
+                                                                        "customer_name",
+                                                                        "customer_phone",
+                                                                        "start_date",
+                                                                        "end_date",
+                                                                        "destination",
+                                                                        "pickup_point",
+                                                                        "status",
+                                                                        "total_price",
+                                                                        "dp_amount",
+                                                                        "settlement_amount",
+                                                                        "paid_amount",
+                                                                        "remaining_amount",
+                                                                        "passenger_count",
+                                                                        "vehicles",
+                                                                        "facilities"
+                                                                    ]
+                                                                }
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "marketing",
+                                                            "bookings",
+                                                            "cancelled",
+                                                            "gross_booking_value",
+                                                            "dp_amount",
+                                                            "settlement_amount",
+                                                            "paid_amount",
+                                                            "outstanding",
+                                                            "average_booking_value",
+                                                            "passengers",
+                                                            "unique_customers",
+                                                            "bookings_detail"
+                                                        ]
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "period",
+                                                "totals",
+                                                "rows"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "success",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
         "/api/v1/roles": {
             "get": {
                 "operationId": "role.index",

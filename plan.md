@@ -396,6 +396,23 @@ Kendaraan tanpa record dianggap `ready` tapi `is_recorded=false`, supaya fronten
 - Utilisasi = pasangan unik kendaraan/tanggal berstatus `booked` / (jumlah kendaraan `active` x jumlah hari kalender) x 100, dibulatkan 2 desimal. Kendaraan nonaktif tidak masuk pembilang/penyebut.
 - Respons: `period`, `kpi`, `trend`, `marketing`, `vehicle_types`, `vehicles`, `payments`, `destinations`, `facilities`. Tanpa data: nol/array kosong (bucket trend tetap nol), bukan error.
 
+### Laporan
+| Method | Path | Permission | Fungsi |
+| :--- | :--- | :--- | :--- |
+| GET | `/reports/vehicles?from=&to=&status=&include_bookings=&vehicle_id=&vehicle_type_id=` | `analytics.view` | Laporan per kendaraan: booking, hari booked, utilisasi, nilai, hari driver/kondektur, detail booking per bus |
+| GET | `/reports/marketing?from=&to=&status=&include_bookings=&marketing_id=` | `analytics.view` | Laporan per marketing: booking, revenue, penumpang, customer unik, detail booking |
+
+- Permission memakai `analytics.view` (admin/superadmin; crew 403). Tidak ada permission baru.
+- Query umum: `from`/`to` inklusif, default awal/akhir bulan berjalan Asia/Jakarta, `to >= from` (422); `status` (`confirmed|cancelled`) memfilter booking pada baris/detail dan total; `include_bookings` boolean default `true`, `false` menghilangkan `bookings_detail`. Basis tanggal tetap `start_date` booking (`period.date_basis = "start_date"`).
+- Laporan kendaraan memakai semua kendaraan `active` urut `code` (kecuali `vehicle_id`), termasuk kendaraan tanpa booking (nol). Filter `vehicle_id`/`vehicle_type_id` membatasi booking terkait.
+- Baris kendaraan: `vehicle { id, code, name, plate_number, vehicle_type{id,name}, seat_capacity }`, `bookings`/`cancelled` (booking distinct), `booked_days` (tanggal schedule `booked` unik dalam periode), `utilization_pct` (`booked_days / jumlah hari kalender x 100`, 2 desimal, semua hari), `gross_booking_value` (jumlah `booking_vehicles.price` confirmed), `dp_amount`, `settlement_amount`, `paid_amount` (DP+settlement), `outstanding` (`max(gross-paid,0)`), `driver_days`/`kondektur_days` (tanggal schedule unik booking confirmed dengan crew terisi), `bookings_detail` (opsional).
+- Detail booking kendaraan: `id, booking_code, customer_name, customer_phone, marketing{id,name}, start_date, end_date, destination, pickup_point, status, price, dp_amount, settlement_amount, paid_amount, remaining_amount, schedule_dates[]`. Booking cancelled boleh muncul sesuai filter `status`, tapi tidak menambah revenue/gross/paid/outstanding/booked_days.
+- Total kendaraan: `vehicles` (jumlah kendaraan dalam scope), `bookings`/`cancelled` distinct di level booking (bukan jumlah baris, agar multi-bus tidak dobel), dan nominal uang dari nilai per bus.
+- Laporan marketing hanya memuat marketing dengan minimal satu booking di periode, urut nama. Baris: `marketing{id,name}`, `bookings`, `cancelled`, `gross_booking_value` (`bookings.total_price` confirmed), `dp_amount`, `settlement_amount`, `paid_amount`, `outstanding`, `average_booking_value` (gross / booking confirmed, 0 jika kosong), `passengers` (jumlah `passenger_count` confirmed), `unique_customers` (telepon unik confirmed; trim, abaikan null/`''`/`-`), `bookings_detail`.
+- Detail booking marketing: `id, booking_code, customer_name, customer_phone, start_date, end_date, destination, pickup_point, status, total_price, dp_amount, settlement_amount, paid_amount, remaining_amount, passenger_count, vehicles[{id,code,name,plate_number,price,dp_amount,settlement_amount}], facilities[{id,name}]`.
+- Respons: `{ success, data: { period{from,to,date_basis}, totals, rows } }`; integer rupiah, persentase 2 desimal. Tanpa data: `rows []` (marketing) atau baris kendaraan nol, total nol, tetap `success: true`.
+- Tidak ada jumlah penumpang per kendaraan. Tidak ada PDF/migrasi; query builder/Eloquent + grouping PHP, portable SQLite/PostgreSQL, eager load.
+
 ### Fasilitas
 | Method | Path | Permission | Fungsi |
 | :--- | :--- | :--- | :--- |
@@ -543,7 +560,7 @@ database/migrations/      vehicle_types, vehicles, crews, schedules, attachments
                           bookings, booking_vehicles, permission tables
 database/seeders/         RolePermissionSeeder, SuperadminSeeder
 routes/api.php
-tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSchedule, PublicVehicle, Attachment, Media, UserRole, CompanySetting, Booking, Print, Facility, Docs, Analytics
+tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSchedule, PublicVehicle, Attachment, Media, UserRole, CompanySetting, Booking, Print, Facility, Docs, Analytics, Report
 ```
 
 ## 8. Rencana Test
@@ -568,6 +585,7 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Company setting: tagline default null, update, tampil di admin & publik, maks. 100 ditolak; phone default null, update, tampil di admin & publik, maks. 30 ditolak.
 - Fasilitas: CRUD, nama unik, filter `active`, delete ditolak jika dipakai booking, crew 403; booking create/update dengan `facility_ids`, update tanpa `facility_ids` mempertahankan, fasilitas invalid/nonaktif ditolak, response memuat `facilities`.
 - Analytics: KPI revenue/gross/outstanding dari booking confirmed + cancelled count/passenger/avg, trend day/week/month + `date_basis=created_at`, breakdown marketing/tipe kendaraan/alokasi revenue/kendaraan/payments/destinasi/fasilitas, utilisasi hari kalender dengan kendaraan aktif/nonaktif, filter marketing/tipe/status, default bulan berjalan Asia/Jakarta, validasi `to >= from`/granularity/date_basis, crew 403, guest 401.
+- Laporan: laporan kendaraan multi-bus confirmed + cancelled (nilai per bus price/DP/settlement, paid/outstanding, booked days, utilisasi, driver/kondektur days, detail booking + schedule dates, total distinct), laporan marketing (booking/cancelled, gross/DP/settlement/paid/outstanding, average, penumpang, customer unik ternormalisasi, detail vehicle/fasilitas), `include_bookings=false` menghilangkan detail, filter `vehicle_id`/`vehicle_type_id`/`marketing_id`/`status`, periode kosong nol/baris kosong, validasi `to >= from` & ID tidak ada, crew 403, guest 401.
 
 ## 9. Milestone
 
@@ -611,12 +629,13 @@ tests/Feature/            Auth, VehicleType, Vehicle, Crew, Schedule, PublicSche
 - Settle/pelunasan booking (`POST /bookings/{id}/settle`, permission `bookings.update`) mencatat `settlement_amount` tanpa menimpa `dp_amount`, idempoten, schedule/status tetap; `paid_amount`/`remaining_amount`/`payment_status` dihitung dari DP + pelunasan: selesai.
 - Bulk settle (`POST /bookings/bulk-settle`, maks. 100, atomik): selesai.
 - Analytics overview (`GET /analytics/overview`, permission `analytics.view`) KPI/trend/breakdown booking, revenue dari `paid_amount` confirmed, utilisasi kendaraan active: selesai.
+- Laporan kendaraan & marketing (`GET /reports/vehicles`, `GET /reports/marketing`, permission `analytics.view`) JSON per kendaraan dan per marketing, termasuk detail booking opsional: selesai.
 - Dependensi PDF: `barryvdh/laravel-dompdf:^3.1`; image Docker & CI memasang ekstensi `gd`.
 - Tagline perusahaan (`company_settings.tagline`) di admin & publik: selesai.
 - Master fasilitas (`GET/POST /facilities`, `GET/PUT/DELETE /facilities/{id}`) + `facility_ids` per booking (`booking_facilities`): selesai.
 - Migrasi baru: `booking_vehicles.price`, `booking_vehicles.dp_amount`, `booking_vehicles.settlement_amount`, `bookings.settlement_amount`, `bookings.booking_code` (unik), `company_settings.tagline`.
 - Seeder role + superadmin (password production wajib diisi): selesai.
-- Test: `php artisan test` → 165 passed.
+- Test: `php artisan test` → 173 passed.
 - Full reset production 8 Des 2026 dan reset ulang 9 Des 2026: akun `admin@mitratrans.com` (superadmin) + `crew@mitratrans.com` (crew); kendaraan, tipe kendaraan, crew, jadwal, booking, lampiran/file dihapus; role/permission, company settings, public-schedule settings, dan 4 master fasilitas dipertahankan. Backup terbaru `db-20261209-095359.dump`; restore check OK.
 - Deviasi/penyesuaian saat implementasi:
   - Admin diberi `roles.view` agar bisa memilih role saat membuat user; CRUD role tetap hanya superadmin.

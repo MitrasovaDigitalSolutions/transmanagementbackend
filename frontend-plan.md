@@ -147,6 +147,7 @@ Catatan:
 /facilities               Master fasilitas (Bantal, Selimut, Leg-Rest, Dispenser)
 /schedules                Kalender per kendaraan
 /schedules/daily          Fokus satu hari (semua kendaraan)
+/reports                  Laporan kendaraan & marketing (admin/superadmin)
 /media                    Gallery media
 /users                    Manajemen user (admin/superadmin)
 /roles                    Manajemen role (superadmin; admin read-only)
@@ -473,6 +474,16 @@ Aturan:
 - Chart yang disarankan: line/bar `trend` (revenue vs gross, garis kedua cancelled), donut `payments` atau `vehicle_types`, bar horizontal `marketing` (revenue, avg), bar `destinations`, bar `vehicles` (utilization_pct), tabel kecil `facilities`. KPI cards: revenue, outstanding, bookings confirmed/total, avg booking value, passengers, fleet utilization.
 - Tanpa data: KPI nol dan array breakdown kosong; trend tetap berisi bucket nol sesuai rentang. Jangan tampilkan error.
 
+### 8.16 Laporan (admin/superadmin)
+
+- Menu sidebar **Laporan** hanya untuk `analytics.view` (admin/superadmin; crew 403). Sarankan satu halaman `/reports` dengan dua tab: **Kendaraan** (`GET /reports/vehicles`) dan **Marketing** (`GET /reports/marketing`).
+- Filter bar bersama: rentang `from`/`to` (default bulan berjalan Asia/Jakarta, tombol "Bulan ini"), `status` (semua/confirmed/cancelled), toggle **Tampilkan detail booking** (`include_bookings`). Tab kendaraan menambah filter tipe kendaraan/kendaraan; tab marketing menambah filter marketing.
+- Tab Kendaraan: tabel per kendaraan (kode, nama, tipe, kapasitas, bookings, cancelled, booked_days, utilization_pct, gross, DP, settlement, paid, outstanding, driver_days, kondektur_days). Expanded row menampilkan `bookings_detail` (kode booking, customer, marketing, tanggal, tujuan, titik jemput, status, price/DP/settlement/paid/sisa, schedule_dates). Catatan: **tidak ada jumlah penumpang per kendaraan**.
+- Tab Marketing: tabel per marketing (nama, bookings, cancelled, gross, DP, settlement, paid, outstanding, average_booking_value, passengers, unique_customers). Expanded row menampilkan `bookings_detail` termasuk daftar bus (harga/DP/settlement per bus) dan fasilitas.
+- Kartu total di atas tabel memakai `data.totals`; jangan jumlahkan `rows[].bookings` untuk total karena booking multi-bus bisa muncul di beberapa baris per kendaraan.
+- Basis tanggal tetap `start_date` (tanggal trip), tampilkan di header periode. Semua nominal integer rupiah (format `Rp`), persentase 2 desimal.
+- Export PDF/Excel belum tersedia (endpoint JSON saja). Bila diminta nanti, lakukan export di frontend dari JSON yang sama; jangan menambah endpoint dulu.
+
 ## 9. Kontrak API Ringkas
 
 ### Wrapper
@@ -656,6 +667,8 @@ Catatan: `path` internal attachment tidak perlu dipakai di UI; gunakan `url`.
 | PUT | `/facilities/{id}` | `facilities.update` | Update parsial |
 | DELETE | `/facilities/{id}` | `facilities.delete` | 422 jika dipakai booking |
 | GET | `/analytics/overview` | `analytics.view` | KPI + trend + breakdown booking untuk dashboard; filter `from,to,granularity,date_basis,marketing_id,vehicle_type_id,status` |
+| GET | `/reports/vehicles` | `analytics.view` | Laporan per kendaraan (utilisasi, hari crew, nilai, detail booking); filter `from,to,status,include_bookings,vehicle_id,vehicle_type_id` |
+| GET | `/reports/marketing` | `analytics.view` | Laporan per marketing (booking, revenue, penumpang, customer unik, detail booking); filter `from,to,status,include_bookings,marketing_id` |
 | GET | `/public/schedules` | publik | Jadwal publik; filter `date` atau `from`+`to`, `per_page` |
 | GET | `/public/vehicles` | publik | Kendaraan aktif; urut `code`, tanpa pagination |
 | GET | `/public/company` | publik | Nama, tagline, logo, bank, alamat kantor untuk landing page |

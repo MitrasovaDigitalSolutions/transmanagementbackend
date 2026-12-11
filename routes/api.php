@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\FacilityController;
 use App\Http\Controllers\Api\V1\MediaController;
 use App\Http\Controllers\Api\V1\PublicScheduleController;
 use App\Http\Controllers\Api\V1\PublicVehicleController;
+use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\RoleController;
 use App\Http\Controllers\Api\V1\ScheduleController;
 use App\Http\Controllers\Api\V1\UserController;
@@ -123,6 +124,11 @@ Route::prefix('v1')->group(function () {
         Route::get('permissions', [RoleController::class, 'permissions'])->middleware('permission:roles.view');
 
         Route::get('analytics/overview', [AnalyticsController::class, 'overview'])->middleware('permission:analytics.view');
+
+        Route::prefix('reports')->group(function () {
+            Route::get('vehicles', [ReportController::class, 'vehicles'])->middleware('permission:analytics.view');
+            Route::get('marketing', [ReportController::class, 'marketing'])->middleware('permission:analytics.view');
+        });
 
         Route::prefix('media')->group(function () {
             Route::get('/', [MediaController::class, 'index'])->middleware('permission:media.view');

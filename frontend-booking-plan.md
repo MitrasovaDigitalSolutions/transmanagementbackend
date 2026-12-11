@@ -421,6 +421,77 @@ Query: `from`, `to` (YYYY-MM-DD, inklusif, default awal/akhir bulan berjalan Asi
 - Chart yang disarankan: line revenue vs gross di `trend`, bar `bookings`/`cancelled`; donut `payments` dan `vehicle_types`; bar horizontal `marketing` dan `destinations`; bar `vehicles.utilization_pct`; KPI cards revenue/outstanding/avg/passengers/utilization.
 - **Batasan**: belum ada riwayat tanggal pembayaran, jadi revenue adalah posisi terbayar saat ini dan ditempatkan pada periode `date_basis`, bukan arus kas per tanggal bayar. Jangan totalkan revenue per booking/tipe kendaraan sebagai kas aktual.
 
+### 5.9 Laporan kendaraan & marketing
+
+Dua endpoint JSON (permission `analytics.view`; crew 403; tampilkan menu **Laporan** hanya untuk admin/superadmin). Query umum: `from`, `to` (YYYY-MM-DD inklusif, default awal/akhir bulan berjalan Asia/Jakarta), `status=confirmed|cancelled`, `include_bookings=true|false` (default `true`). `to < from` → 422. Basis tanggal tetap `start_date` booking.
+
+**`GET /reports/vehicles`** — filter `vehicle_id`, `vehicle_type_id`. Semua kendaraan `active` urut `code` (kecuali `vehicle_id`); kendaraan tanpa booking bernilai nol.
+
+```json
+{
+  "success": true,
+  "data": {
+    "period": { "from": "2026-12-01", "to": "2026-12-31", "date_basis": "start_date" },
+    "totals": { "vehicles": 3, "bookings": 4, "cancelled": 1, "gross_booking_value": 16000000, "dp_amount": 6500000, "settlement_amount": 1000000, "paid_amount": 7500000, "outstanding": 8500000 },
+    "rows": [
+      {
+        "vehicle": { "id": 1, "code": "B-01", "name": "Bus B-01", "plate_number": "B B01 XY", "vehicle_type": { "id": 1, "name": "Bus" }, "seat_capacity": 40 },
+        "bookings": 3, "cancelled": 0,
+        "booked_days": 5, "utilization_pct": 16.13,
+        "gross_booking_value": 12000000, "dp_amount": 3500000, "settlement_amount": 1000000,
+        "paid_amount": 4500000, "outstanding": 7500000,
+        "driver_days": 5, "kondektur_days": 4,
+        "bookings_detail": [
+          {
+            "id": 1, "booking_code": "BK-20261201-0001", "customer_name": "Andi", "customer_phone": "0811",
+            "marketing": { "id": 1, "name": "Mita" },
+            "start_date": "2026-12-01", "end_date": "2026-12-02", "destination": "Bandung", "pickup_point": "Kantor",
+            "status": "confirmed", "price": 5000000, "dp_amount": 2000000, "settlement_amount": 1000000,
+            "paid_amount": 3000000, "remaining_amount": 2000000, "schedule_dates": ["2026-12-01", "2026-12-02"]
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+**`GET /reports/marketing`** — filter `marketing_id`. Hanya marketing yang punya booking pada periode, urut nama.
+
+```json
+{
+  "success": true,
+  "data": {
+    "period": { "from": "2026-12-01", "to": "2026-12-31", "date_basis": "start_date" },
+    "totals": { "bookings": 4, "cancelled": 1, "gross_booking_value": 16000000, "dp_amount": 6500000, "settlement_amount": 1000000, "paid_amount": 7500000, "outstanding": 8500000, "passengers": 65 },
+    "rows": [
+      {
+        "marketing": { "id": 1, "name": "Mita" },
+        "bookings": 3, "cancelled": 0,
+        "gross_booking_value": 14000000, "dp_amount": 4500000, "settlement_amount": 1000000,
+        "paid_amount": 5500000, "outstanding": 8500000,
+        "average_booking_value": 4666667, "passengers": 60, "unique_customers": 1,
+        "bookings_detail": [
+          {
+            "id": 5, "booking_code": "BK-20261220-0005", "customer_name": "Eka", "customer_phone": "",
+            "start_date": "2026-12-20", "end_date": "2026-12-21", "destination": "Yogyakarta", "pickup_point": "Terminal",
+            "status": "confirmed", "total_price": 6000000, "dp_amount": 2000000, "settlement_amount": 0,
+            "paid_amount": 2000000, "remaining_amount": 4000000, "passenger_count": 20,
+            "vehicles": [ { "id": 1, "code": "B-01", "name": "Bus B-01", "plate_number": "B B01 XY", "price": 4000000, "dp_amount": 1000000, "settlement_amount": 0 } ],
+            "facilities": [ { "id": 1, "name": "AC" }, { "id": 2, "name": "WiFi" } ]
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+- Definisi: gross = harga booking/bus **confirmed**; DP/settlement = nilai tersimpan; paid = DP + settlement; outstanding = `max(gross - paid, 0)`; booking cancelled hanya menambah `cancelled`. `utilization_pct` = booked day / jumlah hari kalender periode x 100 (2 desimal). `average_booking_value` = gross / booking confirmed.
+- `unique_customers` = jumlah telepon customer unik confirmed (trim; null/`''`/`-` diabaikan). **Tidak ada jumlah penumpang per kendaraan.**
+- Total dihitung di level booking (distinct), bukan menjumlahkan `rows[].bookings`. `include_bookings=false` menghilangkan `bookings_detail` dan mempercepat respons.
+- Menu yang disarankan: **Laporan** di sidebar admin/superadmin, halaman dengan tab Kendaraan/Marketing, tabel + filter bar, kartu total, dan expandable detail booking. Export PDF/Excel belum ada; bila dibutuhkan nanti, buat di frontend dari JSON ini.
+
 ## 6. Form booking
 
 Urutan field yang disarankan:
