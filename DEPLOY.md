@@ -327,7 +327,7 @@ Simpan minimal 2–3 image versi terakhir sebelum prune.
 
 | Item | Nilai |
 |---|---|
-| Image/commit | `ghcr.io/mitrasovadigitalsolutions/transmanagementbackend:latest` (commit `936b8a4`) |
+| Image/commit | `ghcr.io/mitrasovadigitalsolutions/transmanagementbackend:latest` (commit `db4eb4b`) |
 | Container | `transmanagement-backend-app`, Up, restart 0, OOM false |
 | Port | `8090` (publik, health dicek dari luar → 200) |
 | Direktori | `/home/ubuntu/transmanagement-backend-docker/` |
